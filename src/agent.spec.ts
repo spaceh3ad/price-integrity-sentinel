@@ -148,6 +148,42 @@ describe("agent", () => {
       const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
       expect(findings).toStrictEqual([]);
     });
+
+    it("fires PRICE-INTEGRITY-2 when a static read is nested inside the mutation frame", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 400;
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+      });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+      // mutation at [0]; static read nested at [0,1] => read-only reentrancy.
+      // We assign raw traces directly because the SDK test helper cannot set callType.
+      const tx = new TestTransactionEvent()
+        .setBlock(BLOCK)
+        .setTimestamp(NOW)
+        .addInvolvedAddresses(AAVE_MARKET);
+      (tx as any).traces = [
+        {
+          type: "call",
+          traceAddress: [0],
+          action: { callType: "call", from: "0x000000000000000000000000000000000000dead", to: AAVE_ORACLE, input: "0xa9059cbb", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+        {
+          type: "call",
+          traceAddress: [0, 1],
+          action: { callType: "staticcall", from: AAVE_MARKET, to: AAVE_ORACLE, input: "0xb3596f07", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+      ];
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      const rore = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-2");
+      expect(rore.length).toBe(1);
+      expect(rore[0].severity).toBe(FindingSeverity.Critical);
+    });
   });
 
   describe("handleBlock (watch sweep)", () => {

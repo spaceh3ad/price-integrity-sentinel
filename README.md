@@ -18,6 +18,7 @@ network (only stale-price bots existed).
 | `PRICE-INTEGRITY-3-STALE` | High | Oracle reading older than the asset's `maxAgeSeconds` on an active market |
 | `PRICE-INTEGRITY-3-WATCH` | Medium | `handleBlock` sweep: deviation/staleness on an idle market |
 | `PRICE-INTEGRITY-1` | Critical | **Trace-linked manipulation**: a consumer read a source that was mutated earlier in the same tx, and its price deviated from reference |
+| `PRICE-INTEGRITY-2` | Critical | **Read-only reentrancy**: a consumer made a static read of a source *while* a mutation of it was still on the stack (unsettled state), and its price deviated |
 
 Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 `price`, `reference`, `deviationBps`, `thresholdBps`, `reason`) and labels
@@ -106,9 +107,10 @@ detectors are unaffected.
 
 1. ~~Uniswap V3 TWAP fallback for self-referential markets~~ ✅
 2. ~~Trace-linked manipulation (PRICE-INTEGRITY-1)~~ ✅
-3. Read-only reentrancy (getter read while state dirty) — builds on `traceGraph`.
-4. ERC-4626 vault share-price / donation-attack rule.
+3. ~~Read-only reentrancy (PRICE-INTEGRITY-2)~~ ✅
+4. ERC-4626 vault share-price / donation-attack rule (`PRICE-INTEGRITY-4`).
 5. Morpho Blue per-market enumeration.
+6. Accumulate a larger real benign corpus (many blocks/markets) to harden the FP gate.
 
 ## Run locally
 

@@ -21,6 +21,12 @@ interface FixtureTrace {
   inputs: string[];
   traceAddress: number[];
 }
+interface RawTrace {
+  type: string;
+  traceAddress: number[];
+  action: { callType: string; from: string; to: string; input: string; value: string };
+  result: { gasUsed: string; output: string };
+}
 interface Fixture {
   name: string;
   chainId: number;
@@ -30,6 +36,8 @@ interface Fixture {
   involved: string[];
   calls: FixtureCall[];
   traces?: FixtureTrace[];
+  /** Raw traces (with callType) for cases the SDK helper cannot express. */
+  rawTraces?: RawTrace[];
   /** Expected alertIds. Empty array means exactly zero findings. */
   expect: string[];
 }
@@ -90,6 +98,9 @@ async function runFixture(fixture: Fixture): Promise<string[]> {
         traceAddress: t.traceAddress,
       }))
     );
+  }
+  if (fixture.rawTraces && fixture.rawTraces.length > 0) {
+    (tx as any).traces = fixture.rawTraces;
   }
   const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
   return findings.map((f: { alertId: string }) => f.alertId);

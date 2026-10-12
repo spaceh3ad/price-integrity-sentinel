@@ -15,6 +15,7 @@ import { readReference } from "./oracles/reference";
 import { readTwapReference } from "./oracles/twapReader";
 import { evaluateDeviation } from "./rules/deviation";
 import { evaluateManipulation } from "./rules/manipulation";
+import { evaluateReadOnlyReentrancy } from "./rules/readOnlyReentrancy";
 import { normalizeTraces, linkReads } from "./trace/traceGraph";
 import registryFile from "./registry/markets.json";
 
@@ -53,12 +54,14 @@ export function provideHandleTransaction(
     if (involved.length === 0) return findings;
 
     const seen = new Set<string>();
-    const manipulationMarkets = new Set(
-      findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1").map((f) => f.metadata.market)
+    const traceFlaggedMarkets = new Set(
+      findings
+        .filter((f) => f.alertId === "PRICE-INTEGRITY-1" || f.alertId === "PRICE-INTEGRITY-2")
+        .map((f) => f.metadata.market)
     );
     for (const market of involved) {
-      // If the trace pass already escalated this market, skip the weaker deviation alert.
-      if (manipulationMarkets.has(market.name)) continue;
+      // If the trace pass already flagged this market, skip the weaker deviation alert.
+      if (traceFlaggedMarkets.has(market.name)) continue;
       for (const symbol of market.assets) {
         const asset = registry.assets[symbol];
         if (!asset) continue;
@@ -118,12 +121,33 @@ async function detectManipulation(
     if (devBps === null) continue;
 
     const mutateEdge = edges[link.mutateIndex];
+    const readEdge = edges[link.readIndex];
+    const sourceReading = { value: source.value, decimals: source.decimals };
+    const referenceReading = { value: reference.value, decimals: reference.decimals };
+
+    // Read-only reentrancy: the read is a static call nested inside the mutation
+    // frame (unsettled state). Fires PRICE-INTEGRITY-2 and takes precedence.
+    const rore = evaluateReadOnlyReentrancy({
+      market,
+      link,
+      mutateEdge,
+      readEdge,
+      deviationBps: devBps,
+      thresholdBps: thresholdBpsFor(asset),
+      blockNumber: block,
+      transactionHash: txEvent.hash,
+    });
+    if (rore) {
+      findings.push(rore);
+      continue;
+    }
+
     const finding = evaluateManipulation({
       market,
       link,
       mutateEdge,
-      source: { value: source.value, decimals: source.decimals },
-      reference: { value: reference.value, decimals: reference.decimals },
+      source: sourceReading,
+      reference: referenceReading,
       deviationBps: devBps,
       thresholdBps: thresholdBpsFor(asset),
       blockNumber: block,
