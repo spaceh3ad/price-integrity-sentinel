@@ -74,21 +74,28 @@ npm test
 
 ## Known v1 limitations (by design, tier-2)
 
-- **Compound V3 USDC** uses the same Chainlink feed as our reference, so
-  source-vs-reference deviation is degenerate there. Meaningful manipulation
-  detection needs an independent reference (Uniswap V3 TWAP) — the planned
-  "Chainlink anchor + TWAP fallback" path.
 - **Morpho Blue** is registered but contributes no findings until per-market ids
   are enumerated (empty asset set).
 - Aave/Spark/Euler oracles do not expose a freshness timestamp, so staleness
   detection applies to Compound-style Chainlink markets in v1.
+- The TWAP reference is currently configured for Compound V3 USDC only; extending
+  it to other self-referential markets is a matter of adding the `twap` block.
+
+## Reference strategy
+
+For markets whose own oracle is *not* the Chainlink feed we use, the reference is
+the Chainlink aggregator directly. For self-referential markets (e.g. Compound V3
+USDC, whose oracle **is** the Chainlink USDC feed), the reference is an
+independent **Uniswap V3 TWAP** — `TWAP(WETH/USDC) × Chainlink ETH/USD` — so a
+manipulation of the market's Chainlink pricing is still caught. Both paths are
+covered by the precision gate.
 
 ## Next (tier 2+)
 
-1. Uniswap V3 `observe()` TWAP reference for self-referential (Chainlink) markets.
-2. Trace-linked manipulation (mutate → read in the same tx) + read-only reentrancy.
-3. ERC-4626 vault share-price / donation-attack rule.
-4. Morpho Blue per-market enumeration.
+1. Trace-linked manipulation (mutate → read in the same tx) + read-only reentrancy.
+2. ERC-4626 vault share-price / donation-attack rule.
+3. Morpho Blue per-market enumeration.
+4. Extend the TWAP reference to all self-referential markets.
 
 ## Run locally
 

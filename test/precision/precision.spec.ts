@@ -33,6 +33,7 @@ const ALL_SIGS = [
   "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
   "function decimals() view returns (uint8)",
   "function getQuote(uint256 inAmount, address base, address quote) view returns (uint256)",
+  "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
 ];
 
 function load(dir: string): Fixture[] {

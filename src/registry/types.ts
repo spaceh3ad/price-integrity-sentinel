@@ -20,6 +20,18 @@ export type ProtocolId = "aave-v3" | "compound-v3" | "spark" | "morpho-blue" | "
 /** Which oracle read adapter a market uses. */
 export type MarketKind = "aave-like" | "compound-v3" | "euler-v2" | "morpho-blue";
 
+/** Optional Uniswap V3 TWAP config for an independent reference price. */
+export interface TwapConfig {
+  pool: string;
+  token0: string;
+  token0Decimals: number;
+  token1: string;
+  token1Decimals: number;
+  windowSeconds: number;
+  /** Chainlink USD feed for token1, used to quote the pair in USD. */
+  quoteFeed: string;
+}
+
 /** A tracked market (lending pool / comet / morpho market / eVault). */
 export interface MarketConfig {
   name: string;
@@ -31,6 +43,8 @@ export interface MarketConfig {
   oracleAddress: string;
   /** Symbols the market prices. */
   assets: string[];
+  /** Present when the market's oracle is self-referential and needs a TWAP. */
+  twap?: TwapConfig;
   note?: string;
 }
 

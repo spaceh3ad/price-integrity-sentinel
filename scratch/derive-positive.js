@@ -64,10 +64,42 @@ function deriveStale(name, secondsAgo, expect, outName) {
   console.log("wrote positive/" + file + ".json", "expect:", expect.join(","));
 }
 
+function deriveCompoundTwapDeviation(factor) {
+  // For Compound V3 USDC the market oracle IS the Chainlink USDC feed, so we
+  // cannot perturb "only the market feed" in a replay (same contract, same key).
+  // Instead we make the independent TWAP diverge from the oracle by shifting the
+  // pool's observed tick cumulatives — i.e. market reality disagrees with the feed.
+  const src = JSON.parse(fs.readFileSync(path.join(BENIGN, "compound-v3-usdc.json"), "utf8"));
+  const out = JSON.parse(JSON.stringify(src));
+  out.name = `${src.name} [SYNTHETIC pool diverges from oracle ${factor}x]`;
+
+  const tickShift = Math.round(Math.log(factor) / Math.log(1.0001));
+  let perturbed = 0;
+  for (const c of out.calls) {
+    if (c.signature.includes("observe")) {
+      const [outer, inner] = c.outputs; // [tickCumulatives[], liquidity[]]
+      const tc0 = BigInt(outer[0]);
+      const tc1 = BigInt(outer[1]);
+      const shifted = tc0 + (tc1 - tc0) + BigInt(tickShift) * BigInt(1800);
+      c.outputs = [[tc0.toString(), shifted.toString()], inner];
+      perturbed++;
+    }
+  }
+  if (perturbed !== 1) throw new Error("expected to perturb exactly one observe call, got " + perturbed);
+  out.expect = ["PRICE-INTEGRITY-3-FORCE"];
+  out.note =
+    "Derived from the real Compound V3 fixture. The market's Chainlink feed is left " +
+    "at its real value; the Uniswap V3 TWAP is shifted so the pool disagrees with the " +
+    "oracle by the given factor. Validates the TWAP-fallback detector for a market " +
+    "whose own oracle is the reference feed itself.";
+  fs.writeFileSync(path.join(POSITIVE, "compound-v3-usdc-twap.json"), JSON.stringify(out, null, 2));
+  console.log("wrote positive/compound-v3-usdc-twap.json", "expect:", out.expect.join(","), "tickShift:", tickShift);
+}
+
 derive("aave-v3-usdc", "aave-like", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
-// Compound V3 USDC's own oracle IS the Chainlink USDC reference feed (self-referential),
-// so a deviation between them is always 0. Meaningful manipulation detection for that
-// market needs an independent reference (Uniswap V3 TWAP) — tracked as a v1 limitation.
+// Compound V3 USDC's own oracle IS the Chainlink USDC reference feed. The TWAP
+// fallback (Uniswap V3 + ETH/USD) now provides an independent reference for it.
+deriveCompoundTwapDeviation(1.5);
 derive("euler-v2-usdc", "euler-v2", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
 derive("euler-v2-weth", "euler-v2", 1.1, ["PRICE-INTEGRITY-3"]); // 1000 bps: over 300, under FORCE (2000)
 

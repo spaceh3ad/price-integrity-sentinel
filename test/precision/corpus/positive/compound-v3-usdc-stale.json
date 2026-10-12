@@ -1,8 +1,8 @@
 {
-  "name": "Compound V3 USDC @ 26177614 [SYNTHETIC stale oracle -200000s]",
+  "name": "Compound V3 USDC @ 26177714 [SYNTHETIC stale oracle -200000s]",
   "chainId": 1,
-  "block": 26177614,
-  "timestamp": 1791822815,
+  "block": 26177714,
+  "timestamp": 1791824015,
   "market": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
   "involved": [
     "0xc3d688B66703497DAA19211EEdff47f25384cdc3"
@@ -10,7 +10,7 @@
   "calls": [
     {
       "to": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
-      "block": 26177614,
+      "block": 26177714,
       "signature": "function baseToken() view returns (address)",
       "inputs": [],
       "outputs": [
@@ -19,20 +19,20 @@
     },
     {
       "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
-      "block": 26177614,
+      "block": 26177714,
       "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
       "inputs": [],
       "outputs": [
         "73786976294838206494",
         "99984334",
         "1791805192",
-        "1791622815",
+        "1791624015",
         "73786976294838206494"
       ]
     },
     {
       "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
-      "block": 26177614,
+      "block": 26177714,
       "signature": "function decimals() view returns (uint8)",
       "inputs": [],
       "outputs": [
@@ -41,20 +41,63 @@
     },
     {
       "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
-      "block": 26177614,
+      "block": 26177714,
       "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
       "inputs": [],
       "outputs": [
         "73786976294838206494",
         "99984334",
         "1791805192",
-        "1791622815",
+        "1791624015",
         "73786976294838206494"
       ]
     },
     {
       "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
-      "block": 26177614,
+      "block": 26177714,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+      "block": 26177714,
+      "signature": "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
+      "inputs": [
+        [
+          "1800",
+          "0"
+        ]
+      ],
+      "outputs": [
+        [
+          "34061254016699",
+          "34061610367751"
+        ],
+        [
+          "159422733298337257010834599333",
+          "159422951333742819442369274201"
+        ]
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177714,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895864",
+        "251771000000",
+        "1791823872",
+        "1791624015",
+        "129127208515966895864"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177714,
       "signature": "function decimals() view returns (uint8)",
       "inputs": [],
       "outputs": [

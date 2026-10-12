@@ -21,6 +21,7 @@ const SIG = {
   latestRoundData: "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
   decimals: "function decimals() view returns (uint8)",
   getQuote: "function getQuote(uint256 inAmount, address base, address quote) view returns (uint256)",
+  observe: "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
 };
 
 const IFACE = new ethers.utils.Interface(Object.values(SIG));
@@ -29,11 +30,17 @@ async function recordCall(to, block, fn, args) {
   try {
     const c = new ethers.Contract(ethers.utils.getAddress(to), [SIG[fn]], provider);
     const v = await c[fn](...args, { blockTag: block });
-    const outputs = Array.isArray(v) ? v.map((x) => x.toString()) : [v.toString()];
-    return { to: ethers.utils.getAddress(to), block, signature: SIG[fn], inputs: args.map(String), outputs };
+    const outputs = (Array.isArray(v) ? Array.from(v) : [v]).map(serializeArg);
+    return { to: ethers.utils.getAddress(to), block, signature: SIG[fn], inputs: args.map(serializeArg), outputs };
   } catch (e) {
     return null;
   }
+}
+
+/** Serialize a value, preserving (possibly nested) arrays so fixtures replay exactly. */
+function serializeArg(v) {
+  if (Array.isArray(v)) return v.map(serializeArg);
+  return v.toString();
 }
 
 async function main() {
@@ -60,6 +67,12 @@ async function main() {
     if (asset.referenceFeed) {
       calls.push(await recordCall(asset.referenceFeed, block, "latestRoundData", []));
       calls.push(await recordCall(asset.referenceFeed, block, "decimals", []));
+    }
+    // independent TWAP reference
+    if (market.twap) {
+      calls.push(await recordCall(market.twap.pool, block, "observe", [[market.twap.windowSeconds, 0]]));
+      calls.push(await recordCall(market.twap.quoteFeed, block, "latestRoundData", []));
+      calls.push(await recordCall(market.twap.quoteFeed, block, "decimals", []));
     }
   }
 

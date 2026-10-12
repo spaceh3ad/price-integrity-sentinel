@@ -12,6 +12,7 @@ import { PriceReading } from "./lib/math";
 import { buildRegistry, MarketConfig, Registry } from "./registry/types";
 import { CallProvider, readSource } from "./oracles/reader";
 import { readReference } from "./oracles/reference";
+import { readTwapReference } from "./oracles/twapReader";
 import { evaluateDeviation } from "./rules/deviation";
 import registryFile from "./registry/markets.json";
 
@@ -98,7 +99,10 @@ async function evaluateMarket(
   const source = await readSource(provider, market, asset, block);
   if (source === null) return [];
 
-  const reference = await readReference(provider, asset, block);
+  // Prefer an independent TWAP reference when the market's own oracle is the
+  // Chainlink feed we would otherwise compare against (self-referential).
+  const twapRef = await readTwapReference(provider, market, block);
+  const reference = twapRef ?? (await readReference(provider, asset, block));
   const referenceReading: PriceReading | null = reference
     ? { value: reference.value, decimals: reference.decimals }
     : null;
