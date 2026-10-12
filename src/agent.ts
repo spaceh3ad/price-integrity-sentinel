@@ -16,11 +16,19 @@ import { readTwapReference } from "./oracles/twapReader";
 import { evaluateDeviation } from "./rules/deviation";
 import { evaluateManipulation } from "./rules/manipulation";
 import { evaluateReadOnlyReentrancy } from "./rules/readOnlyReentrancy";
+import { evaluateVaultSharePrice } from "./rules/vaultSharePrice";
 import { normalizeTraces, linkReads } from "./trace/traceGraph";
+import { readVaultState } from "./oracles/vaultReader";
+import { sharePrice } from "./lib/vaultMath";
+import { BaselineStore } from "./baselines/baselineStore";
+import { VaultConfig } from "./registry/types";
 import registryFile from "./registry/markets.json";
 
 /** Shared provider type; ethers Provider satisfies CallProvider. */
 type Provider = CallProvider & ethers.providers.Provider;
+
+/** Process-wide baseline store (bots are long-running). Injectable for tests. */
+const sharedBaselines = new BaselineStore();
 
 /**
  * Transaction handler: for every tracked market involved in the tx, compare the
@@ -36,7 +44,8 @@ type Provider = CallProvider & ethers.providers.Provider;
 export function provideHandleTransaction(
   registry: Registry,
   clock: Clock,
-  provider: Provider
+  provider: Provider,
+  baselines: BaselineStore = sharedBaselines
 ): HandleTransaction {
   return async function handleTransaction(txEvent: TransactionEvent): Promise<Finding[]> {
     const findings: Finding[] = [];
@@ -44,6 +53,16 @@ export function provideHandleTransaction(
     const now = clock.nowSeconds();
 
     findings.push(...(await detectManipulation(registry, txEvent, block, provider)));
+
+    // Vault share-price check: active when the vault address is involved in the tx.
+    const involvedVaults: VaultConfig[] = [];
+    for (const address of Object.keys(txEvent.addresses)) {
+      const vault = registry.vaultsByAddress.get(address.toLowerCase());
+      if (vault) involvedVaults.push(vault);
+    }
+    for (const vault of involvedVaults) {
+      findings.push(...(await evaluateVault(registry, vault, block, provider, baselines, true, txEvent.hash)));
+    }
 
     // Markets whose address is involved in this transaction.
     const involved: MarketConfig[] = [];
@@ -170,12 +189,17 @@ function findMarketForConsumer(registry: Registry, consumer: string): MarketConf
 export function provideHandleBlock(
   registry: Registry,
   clock: Clock,
-  provider: Provider
+  provider: Provider,
+  baselines: BaselineStore = sharedBaselines
 ): HandleBlock {
   return async function handleBlock(blockEvent: BlockEvent): Promise<Finding[]> {
     const findings: Finding[] = [];
     const block = blockEvent.blockNumber;
     const now = clock.nowSeconds();
+
+    for (const vault of registry.vaults) {
+      findings.push(...(await evaluateVault(registry, vault, block, provider, baselines, false, "")));
+    }
 
     for (const market of registry.markets) {
       for (const symbol of market.assets) {
@@ -185,6 +209,85 @@ export function provideHandleBlock(
       }
     }
     return findings;
+  };
+}
+
+/**
+ * Evaluate one vault: compute its share price, compare to the stored baseline,
+ * and update the baseline. On the first (cold) observation there is no baseline,
+ * so we seed it and emit nothing — avoiding a false positive on startup.
+ */
+async function evaluateVault(
+  registry: Registry,
+  vault: VaultConfig,
+  block: number,
+  provider: Provider,
+  baselines: BaselineStore,
+  active: boolean,
+  transactionHash: string
+): Promise<Finding[]> {
+  const state = await readVaultState(provider, vault, block);
+  if (state === null) return [];
+
+  const key = `vault:${vault.address.toLowerCase()}`;
+  const current = sharePrice(state.totalAssets, state.totalSupply, vault.assetDecimals, vault.shareDecimals);
+
+  // Empty-vault inflation setup is flagged regardless of baseline.
+  if (state.totalSupply === 0n) {
+    const f = evaluateVaultSharePrice({
+      market: vaultAsMarket(vault),
+      assetAddress: vault.asset,
+      assetDecimals: vault.assetDecimals,
+      shareDecimals: vault.shareDecimals,
+      totalAssets: state.totalAssets,
+      totalSupply: state.totalSupply,
+      baseline: current ?? { value: 0n, decimals: vault.assetDecimals },
+      current: current ?? { value: 0n, decimals: vault.assetDecimals },
+      thresholdBps: vault.thresholdBps,
+      active,
+      blockNumber: block,
+      transactionHash,
+    });
+    return f ? [f] : [];
+  }
+
+  if (current === null) return [];
+
+  const baseline = baselines.get(key);
+  if (baseline === undefined) {
+    baselines.set(key, current);
+    return [];
+  }
+
+  const finding = evaluateVaultSharePrice({
+    market: vaultAsMarket(vault),
+    assetAddress: vault.asset,
+    assetDecimals: vault.assetDecimals,
+    shareDecimals: vault.shareDecimals,
+    totalAssets: state.totalAssets,
+    totalSupply: state.totalSupply,
+    baseline,
+    current,
+    thresholdBps: vault.thresholdBps,
+    active,
+    blockNumber: block,
+    transactionHash,
+  });
+
+  // Advance the baseline only when the price is within tolerance, so a sustained
+  // manipulation is not "learned" as the new normal after one block.
+  if (finding === null) baselines.set(key, current);
+  return finding ? [finding] : [];
+}
+
+function vaultAsMarket(vault: VaultConfig): MarketConfig {
+  return {
+    name: vault.name,
+    protocol: "euler-v2",
+    marketKind: "euler-v2",
+    address: vault.address,
+    oracleAddress: vault.address,
+    assets: [],
   };
 }
 

@@ -5,6 +5,7 @@ import { MockEthersProvider, TestTransactionEvent } from "forta-agent-tools/lib/
 import { provideHandleTransaction } from "../../src/agent";
 import { buildRegistry } from "../../src/registry/types";
 import { fixedClock } from "../../src/lib/time";
+import { BaselineStore } from "../../src/baselines/baselineStore";
 import registryFile from "../../src/registry/markets.json";
 
 interface FixtureCall {
@@ -38,19 +39,13 @@ interface Fixture {
   traces?: FixtureTrace[];
   /** Raw traces (with callType) for cases the SDK helper cannot express. */
   rawTraces?: RawTrace[];
+  /** Optional vault baseline seed, keyed by vault address. */
+  baseline?: { vault: string; value: string; decimals: number };
   /** Expected alertIds. Empty array means exactly zero findings. */
   expect: string[];
 }
 
 const CORPUS = path.join(__dirname, "corpus");
-const ALL_SIGS = [
-  "function getAssetPrice(address asset) view returns (uint256)",
-  "function baseToken() view returns (address)",
-  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
-  "function decimals() view returns (uint8)",
-  "function getQuote(uint256 inAmount, address base, address quote) view returns (uint256)",
-  "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
-];
 
 function load(dir: string): Fixture[] {
   const full = path.join(CORPUS, dir);
@@ -64,18 +59,20 @@ function load(dir: string): Fixture[] {
 function buildProvider(fixture: Fixture): MockEthersProvider {
   const provider = new MockEthersProvider();
   for (const call of fixture.calls) {
-    const iface = new ethers.utils.Interface(ALL_SIGS);
-    // Find the fragment whose encoded selector matches one in our universe.
-    for (const frag of Object.values(iface.functions)) {
-      try {
-        provider.addCallTo(call.to, call.block, iface, frag.name, {
-          inputs: call.inputs,
-          outputs: call.outputs,
-        });
-      } catch {
-        /* not this fragment */
-      }
+    // Build an Interface from JUST this call's signature so fragments with the
+    // same selector shape (e.g. zero-arg totalAssets/totalSupply) never collide.
+    let iface: ethers.utils.Interface;
+    try {
+      iface = new ethers.utils.Interface([call.signature]);
+    } catch {
+      throw new Error(`invalid signature in fixture: ${call.signature}`);
     }
+    const frag = Object.values(iface.functions)[0];
+    if (!frag) throw new Error(`no ABI fragment for ${call.signature}`);
+    provider.addCallTo(call.to, call.block, iface, (frag as any).name, {
+      inputs: call.inputs,
+      outputs: call.outputs,
+    });
   }
   return provider;
 }
@@ -102,7 +99,14 @@ async function runFixture(fixture: Fixture): Promise<string[]> {
   if (fixture.rawTraces && fixture.rawTraces.length > 0) {
     (tx as any).traces = fixture.rawTraces;
   }
-  const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+  const baselines = new BaselineStore();
+  if (fixture.baseline) {
+    baselines.set(`vault:${fixture.baseline.vault.toLowerCase()}`, {
+      value: BigInt(fixture.baseline.value),
+      decimals: fixture.baseline.decimals,
+    });
+  }
+  const findings = await provideHandleTransaction(registry, clock, provider as any, baselines)(tx as any);
   return findings.map((f: { alertId: string }) => f.alertId);
 }
 

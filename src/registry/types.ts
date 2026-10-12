@@ -32,6 +32,18 @@ export interface TwapConfig {
   quoteFeed: string;
 }
 
+/** An ERC-4626 vault tracked for share-price / donation attacks. */
+export interface VaultConfig {
+  name: string;
+  address: string;
+  /** Underlying asset. */
+  asset: string;
+  assetDecimals: number;
+  shareDecimals: number;
+  /** Share-price deviation threshold in bps. */
+  thresholdBps: number;
+}
+
 /** A tracked market (lending pool / comet / morpho market / eVault). */
 export interface MarketConfig {
   name: string;
@@ -53,6 +65,7 @@ export interface RegistryFile {
   chainId: number;
   assets: Record<string, AssetConfig>;
   markets: MarketConfig[];
+  vaults?: VaultConfig[];
 }
 
 export interface Registry {
@@ -69,6 +82,10 @@ export interface Registry {
   sources: Set<string>;
   /** consumer addresses (markets) that read sources. */
   consumers: Set<string>;
+  /** ERC-4626 vaults tracked for share-price attacks. */
+  vaults: VaultConfig[];
+  /** vault address (lowercase) -> VaultConfig. */
+  vaultsByAddress: Map<string, VaultConfig>;
 }
 
 export function buildRegistry(file: RegistryFile): Registry {
@@ -76,6 +93,10 @@ export function buildRegistry(file: RegistryFile): Registry {
   for (const asset of Object.values(file.assets)) {
     assetsByAddress.set(asset.address.toLowerCase(), asset);
   }
+
+  const vaults = file.vaults ?? [];
+  const vaultsByAddress = new Map<string, VaultConfig>();
+  for (const vault of vaults) vaultsByAddress.set(vault.address.toLowerCase(), vault);
 
   const marketsByAddress = new Map<string, MarketConfig[]>();
   const oracleAddresses = new Set<string>();
@@ -101,6 +122,8 @@ export function buildRegistry(file: RegistryFile): Registry {
     oracleAddresses,
     sources,
     consumers,
+    vaults,
+    vaultsByAddress,
   };
 }
 

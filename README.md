@@ -19,6 +19,9 @@ network (only stale-price bots existed).
 | `PRICE-INTEGRITY-3-WATCH` | Medium | `handleBlock` sweep: deviation/staleness on an idle market |
 | `PRICE-INTEGRITY-1` | Critical | **Trace-linked manipulation**: a consumer read a source that was mutated earlier in the same tx, and its price deviated from reference |
 | `PRICE-INTEGRITY-2` | Critical | **Read-only reentrancy**: a consumer made a static read of a source *while* a mutation of it was still on the stack (unsettled state), and its price deviated |
+| `PRICE-INTEGRITY-4` | High | **ERC-4626 vault share-price manipulation**: assets-per-share moved beyond threshold with vault activity |
+| `PRICE-INTEGRITY-4-INFLATION` | Critical | Vault has assets but zero share supply (first-depositor inflation-attack setup) |
+| `PRICE-INTEGRITY-4-WATCH` | Medium | Vault share-price move while idle |
 
 Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 `price`, `reference`, `deviationBps`, `thresholdBps`, `reason`) and labels
@@ -32,6 +35,14 @@ Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 | Spark Pool | `aave-like` (`getAssetPrice`) | `0x8105f69D…cFD9` | Chainlink |
 | Compound V3 USDC | `compound-v3` (base feed round) | `0x8fFfFfd4…18f6` | Chainlink |
 | Euler v2 USDC/WETH eVault | `euler-v2` (`getQuote` → UoA) | `0x83B3b768…7136` | Chainlink |
+
+Tracked ERC-4626 vaults (share-price / donation attacks):
+
+| Vault | Asset | Threshold |
+|---|---|---|
+| Ethena sUSDe | USDe (18d) | 100 bps |
+| Morpho Steakhouse USDC | USDC (6d) | 50 bps |
+| Euler v2 USDC eVault | USDC (6d) | 50 bps |
 
 Assets tracked: USDC, USDT, DAI (stable, 50 bps), WETH, WBTC (volatile, 300 bps).
 
@@ -52,12 +63,17 @@ fully unit-tested without a chain:
 
 ```
 agent.ts        thin orchestration + JSON registry wiring
-  └─ oracles/   reader.ts (market source) + reference.ts (Chainlink) + twapReader.ts   [network seam]
+  └─ oracles/   reader.ts + reference.ts + twapReader.ts + vaultReader.ts   [network seam]
   └─ trace/     traceGraph.ts (PURE: traces -> mutate->read links)
-  └─ rules/     deviation.ts + manipulation.ts  (PURE: readings -> Finding | null)
-  └─ lib/       math.ts (bps/deviation, BigInt) + time.ts (injected Clock)
+  └─ rules/     deviation.ts + manipulation.ts + readOnlyReentrancy.ts + vaultSharePrice.ts  (PURE)
+  └─ lib/       math.ts (bps/deviation) + vaultMath.ts (share price) + time.ts (injected Clock)
+  └─ baselines/ baselineStore.ts (in-memory last-settled price per vault)
   └─ registry/  markets.json + typed loader
 ```
+
+Vault baselines are seeded on first observation (no finding on cold start) and
+advanced only when the share price is within tolerance, so a sustained
+manipulation is never "learned" as the new normal.
 
 `readSource` / `readReference` / `readTwapReference` are fail-closed: any revert
 yields `null`, never a throw, so the handler can never crash on an untracked or
@@ -108,9 +124,10 @@ detectors are unaffected.
 1. ~~Uniswap V3 TWAP fallback for self-referential markets~~ ✅
 2. ~~Trace-linked manipulation (PRICE-INTEGRITY-1)~~ ✅
 3. ~~Read-only reentrancy (PRICE-INTEGRITY-2)~~ ✅
-4. ERC-4626 vault share-price / donation-attack rule (`PRICE-INTEGRITY-4`).
+4. ~~ERC-4626 vault share-price / donation rule (PRICE-INTEGRITY-4)~~ ✅
 5. Morpho Blue per-market enumeration.
-6. Accumulate a larger real benign corpus (many blocks/markets) to harden the FP gate.
+6. Adaptive/windowed baselines (replace the single-value store).
+7. Accumulate a larger real benign corpus (many blocks/markets) to harden the FP gate.
 
 ## Run locally
 

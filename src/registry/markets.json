@@ -116,5 +116,31 @@
       "assets": [],
       "note": "Morpho markets are keyed by id; enable per-market entries once ids are verified. Empty asset set => contributes no findings."
     }
+  ],
+  "vaults": [
+    {
+      "name": "Ethena sUSDe",
+      "address": "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497",
+      "asset": "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3",
+      "assetDecimals": 18,
+      "shareDecimals": 18,
+      "thresholdBps": 100
+    },
+    {
+      "name": "Morpho Steakhouse USDC",
+      "address": "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB",
+      "asset": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      "assetDecimals": 6,
+      "shareDecimals": 18,
+      "thresholdBps": 50
+    },
+    {
+      "name": "Euler v2 USDC eVault",
+      "address": "0x797DD80692c3b2dAdabCe8e30C07fDE5307D48a9",
+      "asset": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      "assetDecimals": 6,
+      "shareDecimals": 18,
+      "thresholdBps": 50
+    }
   ]
 }

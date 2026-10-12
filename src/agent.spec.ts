@@ -3,6 +3,7 @@ import { TestTransactionEvent, TestBlockEvent, MockEthersProvider } from "forta-
 import { provideHandleTransaction, provideHandleBlock } from "./agent";
 import { buildRegistry, RegistryFile } from "./registry/types";
 import { fixedClock } from "./lib/time";
+import { BaselineStore } from "./baselines/baselineStore";
 
 const AAVE_MARKET = "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2";
 const AAVE_ORACLE = "0x54586bE62E3c3580375aE3723C145253060Ca0C2";
@@ -183,6 +184,64 @@ describe("agent", () => {
       const rore = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-2");
       expect(rore.length).toBe(1);
       expect(rore[0].severity).toBe(FindingSeverity.Critical);
+    });
+  });
+
+  describe("vault share price (PRICE-INTEGRITY-4)", () => {
+    const VAULT = "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497";
+    const vaultRegistry = buildRegistry({
+      ...registryFile,
+      vaults: [
+        {
+          name: "Ethena sUSDe",
+          address: VAULT,
+          asset: "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3",
+          assetDecimals: 18,
+          shareDecimals: 18,
+          thresholdBps: 100,
+        },
+      ],
+    });
+    const VAULT_IFACE = new ethers.utils.Interface([
+      "function totalAssets() view returns (uint256)",
+      "function totalSupply() view returns (uint256)",
+    ]);
+
+    it("seeds the baseline on first observation with no finding (cold start)", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 500;
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      const baselines = new BaselineStore();
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      expect(findings).toStrictEqual([]);
+      expect(baselines.has(`vault:${VAULT.toLowerCase()}`)).toBe(true);
+    });
+
+    it("fires High when the share price jumps beyond threshold after a warm baseline", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 501;
+      // asset doubled, shares unchanged => 2x share price
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [2_000n * 10n ** 18n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      const baselines = new BaselineStore({ [`vault:${VAULT.toLowerCase()}`]: { value: 1n * 10n ** 18n, decimals: 18 } });
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      const v = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-4");
+      expect(v.length).toBe(1);
+      expect(v[0].severity).toBe(FindingSeverity.High);
+    });
+
+    it("fires Critical inflation alert when supply is zero with assets present", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 502;
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [0n] });
+      const baselines = new BaselineStore();
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      expect(findings.some((f) => f.alertId === "PRICE-INTEGRITY-4-INFLATION")).toBe(true);
     });
   });
 
