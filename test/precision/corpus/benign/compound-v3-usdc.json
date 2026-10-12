@@ -1,0 +1,66 @@
+{
+  "name": "Compound V3 USDC @ 26177614",
+  "chainId": 1,
+  "block": 26177614,
+  "timestamp": 1791822815,
+  "market": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
+  "involved": [
+    "0xc3d688B66703497DAA19211EEdff47f25384cdc3"
+  ],
+  "calls": [
+    {
+      "to": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
+      "block": 26177614,
+      "signature": "function baseToken() view returns (address)",
+      "inputs": [],
+      "outputs": [
+        "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206494",
+        "99984334",
+        "1791805192",
+        "1791805211",
+        "73786976294838206494"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206494",
+        "99984334",
+        "1791805192",
+        "1791805211",
+        "73786976294838206494"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": []
+}

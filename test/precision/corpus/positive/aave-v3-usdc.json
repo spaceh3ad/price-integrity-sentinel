@@ -1,0 +1,181 @@
+{
+  "name": "Aave V3 Pool @ 26177614 [SYNTHETIC 1.5x market oracle]",
+  "chainId": 1,
+  "block": 26177614,
+  "timestamp": 1791822815,
+  "market": "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
+  "involved": [
+    "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2"
+  ],
+  "calls": [
+    {
+      "to": "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      "block": 26177614,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+      ],
+      "outputs": [
+        "149978973"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206494",
+        "99984334",
+        "1791805192",
+        "1791805211",
+        "73786976294838206494"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      "block": 26177614,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+      ],
+      "outputs": [
+        "149835912"
+      ]
+    },
+    {
+      "to": "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206493",
+        "99890608",
+        "1791815977",
+        "1791815999",
+        "73786976294838206493"
+      ]
+    },
+    {
+      "to": "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      "block": 26177614,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0x6B175474E89094C44Da98b954EedeAC495271d0F"
+      ],
+      "outputs": [
+        "149955399"
+      ]
+    },
+    {
+      "to": "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966879290",
+        "99970266",
+        "1791822684",
+        "1791822707",
+        "129127208515966879290"
+      ]
+    },
+    {
+      "to": "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      "block": 26177614,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+      ],
+      "outputs": [
+        "379285444450"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895863",
+        "253049670540",
+        "1791822131",
+        "1791822143",
+        "129127208515966895863"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      "block": 26177614,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"
+      ],
+      "outputs": [
+        "12384226235902"
+      ]
+    },
+    {
+      "to": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      "block": 26177614,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966886377",
+        "8261855502958",
+        "1791819632",
+        "1791819647",
+        "129127208515966886377"
+      ]
+    },
+    {
+      "to": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      "block": 26177614,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": [
+    "PRICE-INTEGRITY-3-FORCE"
+  ],
+  "note": "Derived from the real recorded fixture in corpus/benign by scaling ONLY the market's own oracle output. The independent reference is unmodified. This validates the manipulation detector against real-shape call data."
+}

@@ -1,0 +1,98 @@
+/** Broad risk tier of an asset; drives the default deviation threshold. */
+export type AssetTier = "stable" | "lst" | "volatile";
+
+/** A tracked token we monitor inside one or more markets. */
+export interface AssetConfig {
+  symbol: string;
+  address: string;
+  decimals: number;
+  tier: AssetTier;
+  /** Overrides the tier default when present. */
+  maxDeviationBps?: number;
+  /** Max age of an oracle reading before it is considered stale. */
+  maxAgeSeconds?: number;
+  /** Chainlink reference feed for this asset on this chain. */
+  referenceFeed?: string;
+}
+
+export type ProtocolId = "aave-v3" | "compound-v3" | "spark" | "morpho-blue" | "euler-v2";
+
+/** Which oracle read adapter a market uses. */
+export type MarketKind = "aave-like" | "compound-v3" | "euler-v2" | "morpho-blue";
+
+/** A tracked market (lending pool / comet / morpho market / eVault). */
+export interface MarketConfig {
+  name: string;
+  protocol: ProtocolId;
+  marketKind: MarketKind;
+  /** Address that appears in a transaction when the market is used. */
+  address: string;
+  /** Address of the price oracle the market consumed. */
+  oracleAddress: string;
+  /** Symbols the market prices. */
+  assets: string[];
+  note?: string;
+}
+
+/** The serialized registry file shape. */
+export interface RegistryFile {
+  chainId: number;
+  assets: Record<string, AssetConfig>;
+  markets: MarketConfig[];
+}
+
+export interface Registry {
+  chainId: number;
+  assets: Record<string, AssetConfig>;
+  /** asset address (lowercase) -> AssetConfig, for fast tx lookups. */
+  assetsByAddress: Map<string, AssetConfig>;
+  markets: MarketConfig[];
+  /** market address (lowercase) -> MarketConfig[]. */
+  marketsByAddress: Map<string, MarketConfig[]>;
+  /** oracle address (lowercase) -> true, to detect oracle involvement. */
+  oracleAddresses: Set<string>;
+}
+
+export function buildRegistry(file: RegistryFile): Registry {
+  const assetsByAddress = new Map<string, AssetConfig>();
+  for (const asset of Object.values(file.assets)) {
+    assetsByAddress.set(asset.address.toLowerCase(), asset);
+  }
+
+  const marketsByAddress = new Map<string, MarketConfig[]>();
+  const oracleAddresses = new Set<string>();
+  for (const market of file.markets) {
+    const key = market.address.toLowerCase();
+    const list = marketsByAddress.get(key) ?? [];
+    list.push(market);
+    marketsByAddress.set(key, list);
+    oracleAddresses.add(market.oracleAddress.toLowerCase());
+  }
+
+  return {
+    chainId: file.chainId,
+    assets: file.assets,
+    assetsByAddress,
+    markets: file.markets,
+    marketsByAddress,
+    oracleAddresses,
+  };
+}
+
+/** Tier defaults for deviation thresholds, in basis points. */
+export const TIER_DEFAULT_BPS: Record<AssetTier, number> = {
+  stable: 50,
+  lst: 100,
+  volatile: 300,
+};
+
+/** Default oracle staleness ceiling. */
+export const DEFAULT_MAX_AGE_SECONDS = 3_600;
+
+export function thresholdBpsFor(asset: AssetConfig): number {
+  return asset.maxDeviationBps ?? TIER_DEFAULT_BPS[asset.tier];
+}
+
+export function maxAgeFor(asset: AssetConfig): number {
+  return asset.maxAgeSeconds ?? DEFAULT_MAX_AGE_SECONDS;
+}

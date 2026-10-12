@@ -1,0 +1,151 @@
+import { ethers, FindingSeverity } from "forta-agent";
+import { TestTransactionEvent, TestBlockEvent, MockEthersProvider } from "forta-agent-tools/lib/test";
+import { provideHandleTransaction, provideHandleBlock } from "./agent";
+import { buildRegistry, RegistryFile } from "./registry/types";
+import { fixedClock } from "./lib/time";
+
+const AAVE_MARKET = "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2";
+const AAVE_ORACLE = "0x54586bE62E3c3580375aE3723C145253060Ca0C2";
+const COMPOUND_MARKET = "0xc3d688B66703497DAA19211EEdff47f25384cdc3";
+const COMPOUND_FEED = "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6";
+const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+const USDC_FEED = "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6";
+
+const NOW = 1_791_822_000;
+
+const registryFile: RegistryFile = {
+  chainId: 1,
+  assets: {
+    USDC: { symbol: "USDC", address: USDC, decimals: 6, tier: "stable", referenceFeed: USDC_FEED },
+    WETH: { symbol: "WETH", address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", decimals: 18, tier: "volatile" },
+  },
+  markets: [
+    {
+      name: "Aave V3 Pool",
+      protocol: "aave-v3",
+      marketKind: "aave-like",
+      address: AAVE_MARKET,
+      oracleAddress: AAVE_ORACLE,
+      assets: ["USDC"],
+    },
+    {
+      name: "Compound V3 USDC",
+      protocol: "compound-v3",
+      marketKind: "compound-v3",
+      address: COMPOUND_MARKET,
+      oracleAddress: COMPOUND_FEED,
+      assets: ["USDC"],
+    },
+  ],
+};
+
+const IFACE = new ethers.utils.Interface([
+  "function getAssetPrice(address asset) view returns (uint256)",
+  "function baseToken() view returns (address)",
+  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+  "function decimals() view returns (uint8)",
+]);
+
+describe("agent", () => {
+  const registry = buildRegistry(registryFile);
+  const clock = fixedClock(NOW);
+
+  it("returns [] when no tracked market is involved", async () => {
+    const provider = new MockEthersProvider();
+    const tx = new TestTransactionEvent().setBlock(100).addInvolvedAddresses("0xdeadbeef");
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    expect(findings).toStrictEqual([]);
+  });
+
+  it("returns [] when a tracked market is involved but price is within threshold", async () => {
+    const provider = new MockEthersProvider();
+    const BLOCK = 100;
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_000_000n] });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+      inputs: [],
+      outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+    });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+    const tx = new TestTransactionEvent().setBlock(BLOCK).addInvolvedAddresses(AAVE_MARKET);
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    expect(findings).toStrictEqual([]);
+  });
+
+  it("fires PRICE-INTEGRITY-3 when a tracked market's oracle deviates on the tx block", async () => {
+    const provider = new MockEthersProvider();
+    const BLOCK = 100;
+    // Aave reports 1.0080 USDC (80 bps high) vs Chainlink 1.0000
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+      inputs: [],
+      outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+    });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+    const tx = new TestTransactionEvent().setBlock(BLOCK).addInvolvedAddresses(AAVE_MARKET);
+    // timestamp alias comes from the block; TestTransactionEvent exposes setTimestamp
+    tx.setTimestamp(NOW);
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    expect(findings.length).toBe(1);
+    expect(findings[0].alertId).toBe("PRICE-INTEGRITY-3");
+    expect(findings[0].metadata.deviationBps).toBe("80");
+  });
+
+  it("does not double-count the same market+asset twice", async () => {
+    const provider = new MockEthersProvider();
+    const BLOCK = 100;
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+      inputs: [],
+      outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+    });
+    provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+    // Note: Compound slippage. We instead register the same Aave market twice via addresses.
+    const tx = new TestTransactionEvent().setBlock(BLOCK).addInvolvedAddresses(AAVE_MARKET, AAVE_MARKET);
+    tx.setTimestamp(NOW);
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    expect(findings.length).toBe(1);
+  });
+
+  it("never throws when oracle calls are unconfigured (fail-closed)", async () => {
+    const provider = new MockEthersProvider();
+    const tx = new TestTransactionEvent().setBlock(100).addInvolvedAddresses(AAVE_MARKET);
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    expect(findings).toStrictEqual([]);
+  });
+
+  describe("handleBlock (watch sweep)", () => {
+    it("emits a WATCH finding for an idle market with deviation", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 200;
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+      });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+      const block = new TestBlockEvent().setNumber(BLOCK).setTimestamp(NOW);
+      const findings = await provideHandleBlock(registry, clock, provider as any)(block as any);
+      const watch = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3-WATCH");
+      expect(watch.length).toBe(1);
+      expect(watch[0].severity).toBe(FindingSeverity.Medium);
+    });
+
+    it("returns [] on the watch sweep when all markets are healthy", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 200;
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_000_000n] });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+      });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+      const block = new TestBlockEvent().setNumber(BLOCK).setTimestamp(NOW);
+      const findings = await provideHandleBlock(registry, clock, provider as any)(block as any);
+      expect(findings).toStrictEqual([]);
+    });
+  });
+});
