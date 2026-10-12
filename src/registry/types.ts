@@ -65,6 +65,10 @@ export interface Registry {
   marketsByAddress: Map<string, MarketConfig[]>;
   /** oracle address (lowercase) -> true, to detect oracle involvement. */
   oracleAddresses: Set<string>;
+  /** price-source addresses (oracles + TWAP pools) read by consumers. */
+  sources: Set<string>;
+  /** consumer addresses (markets) that read sources. */
+  consumers: Set<string>;
 }
 
 export function buildRegistry(file: RegistryFile): Registry {
@@ -75,12 +79,17 @@ export function buildRegistry(file: RegistryFile): Registry {
 
   const marketsByAddress = new Map<string, MarketConfig[]>();
   const oracleAddresses = new Set<string>();
+  const sources = new Set<string>();
+  const consumers = new Set<string>();
   for (const market of file.markets) {
     const key = market.address.toLowerCase();
     const list = marketsByAddress.get(key) ?? [];
     list.push(market);
     marketsByAddress.set(key, list);
     oracleAddresses.add(market.oracleAddress.toLowerCase());
+    consumers.add(key);
+    if (market.assets.length > 0) sources.add(market.oracleAddress.toLowerCase());
+    if (market.twap) sources.add(market.twap.pool.toLowerCase());
   }
 
   return {
@@ -90,6 +99,8 @@ export function buildRegistry(file: RegistryFile): Registry {
     markets: file.markets,
     marketsByAddress,
     oracleAddresses,
+    sources,
+    consumers,
   };
 }
 

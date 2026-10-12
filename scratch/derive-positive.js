@@ -96,11 +96,48 @@ function deriveCompoundTwapDeviation(factor) {
   console.log("wrote positive/compound-v3-usdc-twap.json", "expect:", out.expect.join(","), "tickShift:", tickShift);
 }
 
+function deriveAaveManipulation() {
+  const src = JSON.parse(fs.readFileSync(path.join(BENIGN, "aave-v3-usdc.json"), "utf8"));
+  const out = JSON.parse(JSON.stringify(src));
+  out.name = `${src.name} [SYNTHETIC trace-linked manipulation]`;
+  // Perturb Aave's oracle for USDC only.
+  for (const c of out.calls) {
+    if (c.signature.includes("getAssetPrice") && c.inputs[0].toLowerCase() === "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48") {
+      c.outputs[0] = scaleInt(c.outputs[0], 1.5);
+      break;
+    }
+  }
+  out.traces = [
+    {
+      to: "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      from: "0x000000000000000000000000000000000000dEaD",
+      signature: "transfer(address,uint256)",
+      inputs: ["0x0000000000000000000000000000000000000000", "1"],
+      traceAddress: [0],
+    },
+    {
+      to: "0x54586bE62E3c3580375aE3723C145253060Ca0C2",
+      from: "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2",
+      signature: "getAssetPrice(address)",
+      inputs: ["0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"],
+      traceAddress: [1],
+    },
+  ];
+  out.expect = ["PRICE-INTEGRITY-1"];
+  out.note =
+    "Derived from the real Aave fixture by scaling the Aave oracle for USDC and " +
+    "adding traces: an external actor 'mutates' the oracle, then the Aave market " +
+    "reads it. Validates the trace-linked manipulation detector end-to-end.";
+  fs.writeFileSync(path.join(POSITIVE, "aave-v3-usdc-manipulation.json"), JSON.stringify(out, null, 2));
+  console.log("wrote positive/aave-v3-usdc-manipulation.json expect:", out.expect.join(","));
+}
+
 derive("aave-v3-usdc", "aave-like", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
 // Compound V3 USDC's own oracle IS the Chainlink USDC reference feed. The TWAP
 // fallback (Uniswap V3 + ETH/USD) now provides an independent reference for it.
 deriveCompoundTwapDeviation(1.5);
 derive("euler-v2-usdc", "euler-v2", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
 derive("euler-v2-weth", "euler-v2", 1.1, ["PRICE-INTEGRITY-3"]); // 1000 bps: over 300, under FORCE (2000)
+deriveAaveManipulation();
 
 deriveStale("compound-v3-usdc", 200000, ["PRICE-INTEGRITY-3-STALE"], "compound-v3-usdc-stale");

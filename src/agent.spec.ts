@@ -115,6 +115,41 @@ describe("agent", () => {
     expect(findings).toStrictEqual([]);
   });
 
+  describe("trace-linked manipulation (PRICE-INTEGRITY-1)", () => {
+    it("fires Critical when a consumer reads a source mutated earlier with deviation", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 300;
+      // source read (via the market's oracle) deviates; reference fresh & normal
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+      });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+      // mutation on the oracle by a non-consumer, then a read by the Aave market
+      const tx = new TestTransactionEvent()
+        .setBlock(BLOCK)
+        .setTimestamp(NOW)
+        .addInvolvedAddresses(AAVE_MARKET)
+        .addTraces(
+          { to: AAVE_ORACLE, from: "0x000000000000000000000000000000000000dead", function: "function transfer(address,uint256)", arguments: ["0x0000000000000000000000000000000000000000", "1"], traceAddress: [0] },
+          { to: AAVE_ORACLE, from: AAVE_MARKET, function: "function getAssetPrice(address)", arguments: [USDC], traceAddress: [1] }
+        );
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      const manip = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1");
+      expect(manip.length).toBe(1);
+      expect(manip[0].severity).toBe(FindingSeverity.Critical);
+    });
+
+    it("never throws when traces are absent/empty", async () => {
+      const provider = new MockEthersProvider();
+      const tx = new TestTransactionEvent().setBlock(100).addInvolvedAddresses(AAVE_MARKET);
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      expect(findings).toStrictEqual([]);
+    });
+  });
+
   describe("handleBlock (watch sweep)", () => {
     it("emits a WATCH finding for an idle market with deviation", async () => {
       const provider = new MockEthersProvider();

@@ -14,6 +14,13 @@ interface FixtureCall {
   inputs: string[];
   outputs: string[];
 }
+interface FixtureTrace {
+  to: string;
+  from: string;
+  signature: string;
+  inputs: string[];
+  traceAddress: number[];
+}
 interface Fixture {
   name: string;
   chainId: number;
@@ -22,6 +29,7 @@ interface Fixture {
   market: string;
   involved: string[];
   calls: FixtureCall[];
+  traces?: FixtureTrace[];
   /** Expected alertIds. Empty array means exactly zero findings. */
   expect: string[];
 }
@@ -72,6 +80,17 @@ async function runFixture(fixture: Fixture): Promise<string[]> {
     .setBlock(fixture.block)
     .setTimestamp(fixture.timestamp)
     .addInvolvedAddresses(...fixture.involved);
+  if (fixture.traces && fixture.traces.length > 0) {
+    tx.addTraces(
+      ...fixture.traces.map((t) => ({
+        to: t.to,
+        from: t.from,
+        function: `function ${t.signature}`,
+        arguments: t.inputs,
+        traceAddress: t.traceAddress,
+      }))
+    );
+  }
   const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
   return findings.map((f: { alertId: string }) => f.alertId);
 }

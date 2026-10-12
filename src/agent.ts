@@ -8,12 +8,14 @@ import {
   getEthersProvider,
 } from "forta-agent";
 import { Clock, systemClock } from "./lib/time";
-import { PriceReading } from "./lib/math";
-import { buildRegistry, MarketConfig, Registry } from "./registry/types";
+import { PriceReading, deviationBps } from "./lib/math";
+import { buildRegistry, MarketConfig, Registry, thresholdBpsFor } from "./registry/types";
 import { CallProvider, readSource } from "./oracles/reader";
 import { readReference } from "./oracles/reference";
 import { readTwapReference } from "./oracles/twapReader";
 import { evaluateDeviation } from "./rules/deviation";
+import { evaluateManipulation } from "./rules/manipulation";
+import { normalizeTraces, linkReads } from "./trace/traceGraph";
 import registryFile from "./registry/markets.json";
 
 /** Shared provider type; ethers Provider satisfies CallProvider. */
@@ -24,6 +26,11 @@ type Provider = CallProvider & ethers.providers.Provider;
  * price its oracle reported on this block against an independent reference.
  * Staleness takes precedence; force-escalates to Critical only when the market
  * is demonstrably used in the same transaction and the move is extreme.
+ *
+ * Additionally, run the trace-linked manipulation pass (PRICE-INTEGRITY-1),
+ * which fires when a consumer read a source mutated earlier in the same tx and
+ * the source price deviated from reference. This pass is independent of whether
+ * a market is registered in the tx and degrades to no-op when traces are absent.
  */
 export function provideHandleTransaction(
   registry: Registry,
@@ -35,6 +42,8 @@ export function provideHandleTransaction(
     const block = txEvent.blockNumber;
     const now = clock.nowSeconds();
 
+    findings.push(...(await detectManipulation(registry, txEvent, block, provider)));
+
     // Markets whose address is involved in this transaction.
     const involved: MarketConfig[] = [];
     for (const address of Object.keys(txEvent.addresses)) {
@@ -44,7 +53,12 @@ export function provideHandleTransaction(
     if (involved.length === 0) return findings;
 
     const seen = new Set<string>();
+    const manipulationMarkets = new Set(
+      findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1").map((f) => f.metadata.market)
+    );
     for (const market of involved) {
+      // If the trace pass already escalated this market, skip the weaker deviation alert.
+      if (manipulationMarkets.has(market.name)) continue;
       for (const symbol of market.assets) {
         const asset = registry.assets[symbol];
         if (!asset) continue;
@@ -60,6 +74,69 @@ export function provideHandleTransaction(
     }
     return findings;
   };
+}
+
+/**
+ * Trace-linked manipulation pass. For each "consumer read a mutated source" link
+ * whose source price deviates from reference beyond threshold, emit a Critical
+ * PRICE-INTEGRITY-1 finding. No-op when traces are empty.
+ */
+async function detectManipulation(
+  registry: Registry,
+  txEvent: TransactionEvent,
+  block: number,
+  provider: Provider
+): Promise<Finding[]> {
+  const traces = (txEvent.traces ?? []) as any[];
+  if (traces.length === 0) return [];
+
+  const edges = normalizeTraces(traces);
+  const links = linkReads(edges, { sources: registry.sources, consumers: registry.consumers });
+  if (links.length === 0) return [];
+
+  const findings: Finding[] = [];
+  for (const link of links) {
+    const market = findMarketForConsumer(registry, link.consumer);
+    if (!market) continue;
+
+    // Use the first tracked asset of the market as the priced base.
+    const symbol = market.assets[0];
+    if (!symbol) continue;
+    const asset = registry.assets[symbol];
+    if (!asset) continue;
+
+    const source = await readSource(provider, market, asset, block);
+    if (source === null) continue;
+    const twapRef = await readTwapReference(provider, market, block);
+    const reference = twapRef ?? (await readReference(provider, asset, block));
+    if (reference === null) continue;
+
+    const devBps = deviationBps(
+      { value: source.value, decimals: source.decimals },
+      { value: reference.value, decimals: reference.decimals }
+    );
+    if (devBps === null) continue;
+
+    const mutateEdge = edges[link.mutateIndex];
+    const finding = evaluateManipulation({
+      market,
+      link,
+      mutateEdge,
+      source: { value: source.value, decimals: source.decimals },
+      reference: { value: reference.value, decimals: reference.decimals },
+      deviationBps: devBps,
+      thresholdBps: thresholdBpsFor(asset),
+      blockNumber: block,
+      transactionHash: txEvent.hash,
+    });
+    if (finding) findings.push(finding);
+  }
+  return findings;
+}
+
+function findMarketForConsumer(registry: Registry, consumer: string): MarketConfig | undefined {
+  const markets = registry.marketsByAddress.get(consumer.toLowerCase());
+  return markets && markets.length > 0 ? markets[0] : undefined;
 }
 
 /**

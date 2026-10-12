@@ -17,6 +17,7 @@ network (only stale-price bots existed).
 | `PRICE-INTEGRITY-3-FORCE` | Critical | Same, but deviation ≥ 2000 bps (a strong manipulation signal on an active market) |
 | `PRICE-INTEGRITY-3-STALE` | High | Oracle reading older than the asset's `maxAgeSeconds` on an active market |
 | `PRICE-INTEGRITY-3-WATCH` | Medium | `handleBlock` sweep: deviation/staleness on an idle market |
+| `PRICE-INTEGRITY-1` | Critical | **Trace-linked manipulation**: a consumer read a source that was mutated earlier in the same tx, and its price deviated from reference |
 
 Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 `price`, `reference`, `deviationBps`, `thresholdBps`, `reason`) and labels
@@ -50,14 +51,17 @@ fully unit-tested without a chain:
 
 ```
 agent.ts        thin orchestration + JSON registry wiring
-  └─ oracles/   reader.ts (market source) + reference.ts (Chainlink)   [network seam]
-  └─ rules/     deviation.ts  (PURE: readings -> Finding | null)
+  └─ oracles/   reader.ts (market source) + reference.ts (Chainlink) + twapReader.ts   [network seam]
+  └─ trace/     traceGraph.ts (PURE: traces -> mutate->read links)
+  └─ rules/     deviation.ts + manipulation.ts  (PURE: readings -> Finding | null)
   └─ lib/       math.ts (bps/deviation, BigInt) + time.ts (injected Clock)
   └─ registry/  markets.json + typed loader
 ```
 
-`readSource` / `readReference` are fail-closed: any revert yields `null`, never a
-throw, so the handler can never crash on an untracked or misconfigured market.
+`readSource` / `readReference` / `readTwapReference` are fail-closed: any revert
+yields `null`, never a throw, so the handler can never crash on an untracked or
+misconfigured market. The trace pass is a no-op when `txEvent.traces` is empty,
+so the bot runs correctly on RPCs without trace support.
 
 ## Testing
 
@@ -90,12 +94,21 @@ independent **Uniswap V3 TWAP** — `TWAP(WETH/USDC) × Chainlink ETH/USD` — s
 manipulation of the market's Chainlink pricing is still caught. Both paths are
 covered by the precision gate.
 
+## Trace data
+
+`PRICE-INTEGRITY-1` (trace-linked manipulation) requires an RPC that supplies
+trace data. Set `useTraceData: true` in `forta.config.json` and point
+`traceRpcUrl` at a trace-capable provider (e.g. Alchemy). Without trace data the
+bot still runs — the manipulation pass simply no-ops and the deviation/staleness
+detectors are unaffected.
+
 ## Next (tier 2+)
 
-1. Trace-linked manipulation (mutate → read in the same tx) + read-only reentrancy.
-2. ERC-4626 vault share-price / donation-attack rule.
-3. Morpho Blue per-market enumeration.
-4. Extend the TWAP reference to all self-referential markets.
+1. ~~Uniswap V3 TWAP fallback for self-referential markets~~ ✅
+2. ~~Trace-linked manipulation (PRICE-INTEGRITY-1)~~ ✅
+3. Read-only reentrancy (getter read while state dirty) — builds on `traceGraph`.
+4. ERC-4626 vault share-price / donation-attack rule.
+5. Morpho Blue per-market enumeration.
 
 ## Run locally
 
