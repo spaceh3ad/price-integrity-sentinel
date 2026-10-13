@@ -1,0 +1,91 @@
+{
+  "name": "Morpho WBTC/USDC @ 26182453 [SYNTHETIC 1.5x oracle price]",
+  "chainId": 1,
+  "block": 26182453,
+  "timestamp": 1791881063,
+  "market": "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
+  "involved": [
+    "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83"
+  ],
+  "calls": [
+    {
+      "to": "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
+      "block": 26182453,
+      "signature": "function price() view returns (uint256)",
+      "inputs": [],
+      "outputs": [
+        "1255707045967118258746415213407332392692"
+      ]
+    },
+    {
+      "to": "0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23",
+      "block": 26182453,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "36893488147419104060",
+        "99854759",
+        "1791840228",
+        "1791840251",
+        "36893488147419104060"
+      ]
+    },
+    {
+      "to": "0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23",
+      "block": 26182453,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      "block": 26182453,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966886398",
+        "8382243300000",
+        "1791880500",
+        "1791880523",
+        "129127208515966886398"
+      ]
+    },
+    {
+      "to": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      "block": 26182453,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26182453,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206494",
+        "99984334",
+        "1791805192",
+        "1791805211",
+        "73786976294838206494"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26182453,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": [
+    "PRICE-INTEGRITY-3-FORCE"
+  ],
+  "note": "Derived from the real Morpho fixture by scaling ONLY the oracle price(). The composed Chainlink reference feeds (WBTC/BTC, BTC/USD, USDC/USD) are unmodified, validating the composed-reference detector."
+}

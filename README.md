@@ -35,6 +35,7 @@ Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 | Spark Pool | `aave-like` (`getAssetPrice`) | `0x8105f69D…cFD9` | Chainlink |
 | Compound V3 USDC | `compound-v3` (base feed round) | `0x8fFfFfd4…18f6` | Chainlink |
 | Euler v2 USDC/WETH eVault | `euler-v2` (`getQuote` → UoA) | `0x83B3b768…7136` | Chainlink |
+| Morpho WBTC/USDC | `morpho-blue` (`price()`) | `0xDddd770B…6b83` | Chainlink composed (WBTC/BTC × BTC/USD ÷ USDC/USD) |
 
 Tracked ERC-4626 vaults (share-price / donation attacks):
 
@@ -95,12 +96,13 @@ npm test
 
 ## Known v1 limitations (by design, tier-2)
 
-- **Morpho Blue** is registered but contributes no findings until per-market ids
-  are enumerated (empty asset set).
 - Aave/Spark/Euler oracles do not expose a freshness timestamp, so staleness
-  detection applies to Compound-style Chainlink markets in v1.
+  detection applies to Compound-style Chainlink markets and Morpho.
 - The TWAP reference is currently configured for Compound V3 USDC only; extending
   it to other self-referential markets is a matter of adding the `twap` block.
+- Morpho markets are keyed by bytes32 id (singleton); activation is by oracle /
+  collateral / loan involvement. One market (WBTC/USDC) is seeded; adding more is
+  a matter of appending `morphos[]` entries.
 
 ## Reference strategy
 
@@ -125,9 +127,10 @@ detectors are unaffected.
 2. ~~Trace-linked manipulation (PRICE-INTEGRITY-1)~~ ✅
 3. ~~Read-only reentrancy (PRICE-INTEGRITY-2)~~ ✅
 4. ~~ERC-4626 vault share-price / donation rule (PRICE-INTEGRITY-4)~~ ✅
-5. Morpho Blue per-market enumeration.
+5. ~~Morpho Blue per-market enumeration (WBTC/USDC, composed Chainlink reference)~~ ✅
 6. Adaptive/windowed baselines (replace the single-value store).
 7. Accumulate a larger real benign corpus (many blocks/markets) to harden the FP gate.
+8. Extend the TWAP reference to other self-referential markets; add more Morpho markets.
 
 ## Run locally
 

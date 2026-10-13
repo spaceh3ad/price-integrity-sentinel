@@ -44,6 +44,28 @@ export interface VaultConfig {
   thresholdBps: number;
 }
 
+/**
+ * A Morpho Blue market. Morpho is a singleton, so markets are keyed by a bytes32
+ * id rather than a per-market address; activation is by collateral/loan/oracle
+ * involvement rather than the singleton address.
+ */
+export interface MorphoConfig {
+  name: string;
+  marketId: string;
+  morpho: string;
+  oracle: string;
+  collateral: string;
+  collateralDecimals: number;
+  /** Chainlink feed for the collateral (USD, or a ratio when a quote feed is set). */
+  collateralFeed: string;
+  /** When set, collateralFeed is a ratio fed through this feed to reach USD. */
+  collateralQuoteFeed?: string;
+  loan: string;
+  loanDecimals: number;
+  loanFeed: string;
+  thresholdBps: number;
+}
+
 /** A tracked market (lending pool / comet / morpho market / eVault). */
 export interface MarketConfig {
   name: string;
@@ -66,6 +88,7 @@ export interface RegistryFile {
   assets: Record<string, AssetConfig>;
   markets: MarketConfig[];
   vaults?: VaultConfig[];
+  morphos?: MorphoConfig[];
 }
 
 export interface Registry {
@@ -86,6 +109,10 @@ export interface Registry {
   vaults: VaultConfig[];
   /** vault address (lowercase) -> VaultConfig. */
   vaultsByAddress: Map<string, VaultConfig>;
+  /** Morpho Blue markets tracked via their oracles. */
+  morphos: MorphoConfig[];
+  /** oracle address (lowercase) -> MorphoConfig[]. */
+  morphosByOracle: Map<string, MorphoConfig>;
 }
 
 export function buildRegistry(file: RegistryFile): Registry {
@@ -97,6 +124,10 @@ export function buildRegistry(file: RegistryFile): Registry {
   const vaults = file.vaults ?? [];
   const vaultsByAddress = new Map<string, VaultConfig>();
   for (const vault of vaults) vaultsByAddress.set(vault.address.toLowerCase(), vault);
+
+  const morphos = file.morphos ?? [];
+  const morphosByOracle = new Map<string, MorphoConfig>();
+  for (const m of morphos) morphosByOracle.set(m.oracle.toLowerCase(), m);
 
   const marketsByAddress = new Map<string, MarketConfig[]>();
   const oracleAddresses = new Set<string>();
@@ -124,6 +155,8 @@ export function buildRegistry(file: RegistryFile): Registry {
     consumers,
     vaults,
     vaultsByAddress,
+    morphos,
+    morphosByOracle,
   };
 }
 

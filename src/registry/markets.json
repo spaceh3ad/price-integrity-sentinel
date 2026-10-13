@@ -106,15 +106,23 @@
       "assets": [
         "WETH"
       ]
-    },
+    }
+  ],
+  "morphos": [
     {
-      "name": "Morpho Blue",
-      "protocol": "morpho-blue",
-      "marketKind": "morpho-blue",
-      "address": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-      "oracleAddress": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-      "assets": [],
-      "note": "Morpho markets are keyed by id; enable per-market entries once ids are verified. Empty asset set => contributes no findings."
+      "name": "Morpho WBTC/USDC",
+      "marketId": "0x3a85e619751152991742810df6ec69ce473daef99e28a64ab2340d7b7ccfee49",
+      "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+      "oracle": "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
+      "collateral": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+      "collateralDecimals": 8,
+      "collateralFeed": "0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23",
+      "collateralQuoteFeed": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+      "loan": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      "loanDecimals": 6,
+      "loanFeed": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "thresholdBps": 150,
+      "note": "Reference = WBTC/BTC (Chainlink) x BTC/USD (Chainlink) / USDC/USD."
     }
   ],
   "vaults": [

@@ -245,6 +245,71 @@ describe("agent", () => {
     });
   });
 
+  describe("Morpho Blue (PRICE-INTEGRITY-3 via oracle)", () => {
+    const MORPHO_ORACLE = "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83";
+    const WBTC_BTC = "0xfdFD9C85aD200c506Cf9e21F1FD8dd01932FBB23";
+    const BTC_USD = "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c";
+    const MIFACE = new ethers.utils.Interface([
+      "function price() view returns (uint256)",
+      "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "function decimals() view returns (uint8)",
+    ]);
+    const morphoRegistry = buildRegistry({
+      ...registryFile,
+      morphos: [
+        {
+          name: "Morpho WBTC/USDC",
+          marketId: "0xabc",
+          morpho: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+          oracle: MORPHO_ORACLE,
+          collateral: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
+          collateralDecimals: 8,
+          collateralFeed: WBTC_BTC,
+          collateralQuoteFeed: BTC_USD,
+          loan: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+          loanDecimals: 6,
+          loanFeed: USDC_FEED,
+          thresholdBps: 150,
+        },
+      ],
+    });
+
+    it("returns [] when the oracle price matches the composed reference", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 700;
+      provider.addCallTo(MORPHO_ORACLE, BLOCK, MIFACE, "price", { inputs: [], outputs: [837_138_030_644_745_505_830_943_475_604_888_261_795n] });
+      provider.addCallTo(WBTC_BTC, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 99_854_759n, 0n, 0n, 1n] });
+      provider.addCallTo(WBTC_BTC, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+      provider.addCallTo(BTC_USD, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 8_382_243_300_000n, 0n, 0n, 1n] });
+      provider.addCallTo(BTC_USD, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+      provider.addCallTo(USDC_FEED, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 99_984_334n, 0n, 0n, 1n] });
+      provider.addCallTo(USDC_FEED, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(MORPHO_ORACLE);
+      const findings = await provideHandleTransaction(morphoRegistry, clock, provider as any)(tx as any);
+      expect(findings).toStrictEqual([]);
+    });
+
+    it("fires when the Morpho oracle deviates from the composed reference", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 701;
+      // oracle price 5% low
+      const low = (837_138_030_644_745_505_830_943_475_604_888_261_795n * 950n) / 1000n;
+      provider.addCallTo(MORPHO_ORACLE, BLOCK, MIFACE, "price", { inputs: [], outputs: [low] });
+      provider.addCallTo(WBTC_BTC, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 99_854_759n, 0n, 0n, 1n] });
+      provider.addCallTo(WBTC_BTC, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+      provider.addCallTo(BTC_USD, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 8_382_243_300_000n, 0n, 0n, 1n] });
+      provider.addCallTo(BTC_USD, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+      provider.addCallTo(USDC_FEED, BLOCK, MIFACE, "latestRoundData", { inputs: [], outputs: [1n, 99_984_334n, 0n, 0n, 1n] });
+      provider.addCallTo(USDC_FEED, BLOCK, MIFACE, "decimals", { inputs: [], outputs: [8] });
+
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(MORPHO_ORACLE);
+      const findings = await provideHandleTransaction(morphoRegistry, clock, provider as any)(tx as any);
+      const dev = findings.filter((f) => f.alertId.startsWith("PRICE-INTEGRITY-3"));
+      expect(dev.length).toBe(1);
+    });
+  });
+
   describe("handleBlock (watch sweep)", () => {
     it("emits a WATCH finding for an idle market with deviation", async () => {
       const provider = new MockEthersProvider();

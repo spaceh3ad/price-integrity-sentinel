@@ -165,6 +165,25 @@ function deriveAaveReadOnlyReentrancy() {
   console.log("wrote positive/aave-v3-usdc-readonly-reentrancy.json expect:", out.expect.join(","));
 }
 
+function deriveMorphoDeviation() {
+  const src = JSON.parse(fs.readFileSync(path.join(BENIGN, "morpho-wbtc-usdc.json"), "utf8"));
+  const out = JSON.parse(JSON.stringify(src));
+  out.name = `${src.name} [SYNTHETIC 1.5x oracle price]`;
+  for (const c of out.calls) {
+    if (c.signature.includes("price()")) {
+      c.outputs[0] = scaleInt(c.outputs[0], 1.5);
+      break;
+    }
+  }
+  out.expect = ["PRICE-INTEGRITY-3-FORCE"];
+  out.note =
+    "Derived from the real Morpho fixture by scaling ONLY the oracle price(). " +
+    "The composed Chainlink reference feeds (WBTC/BTC, BTC/USD, USDC/USD) are " +
+    "unmodified, validating the composed-reference detector.";
+  fs.writeFileSync(path.join(POSITIVE, "morpho-wbtc-usdc.json"), JSON.stringify(out, null, 2));
+  console.log("wrote positive/morpho-wbtc-usdc.json expect:", out.expect.join(","));
+}
+
 derive("aave-v3-usdc", "aave-like", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
 // Compound V3 USDC's own oracle IS the Chainlink USDC reference feed. The TWAP
 // fallback (Uniswap V3 + ETH/USD) now provides an independent reference for it.
@@ -175,3 +194,9 @@ deriveAaveManipulation();
 deriveAaveReadOnlyReentrancy();
 
 deriveStale("compound-v3-usdc", 200000, ["PRICE-INTEGRITY-3-STALE"], "compound-v3-usdc-stale");
+
+if (fs.existsSync(path.join(BENIGN, "morpho-wbtc-usdc.json"))) {
+  deriveMorphoDeviation();
+} else {
+  console.log("skip morpho positive (run scratch/record-morpho.js first)");
+}

@@ -19,9 +19,10 @@ import { evaluateReadOnlyReentrancy } from "./rules/readOnlyReentrancy";
 import { evaluateVaultSharePrice } from "./rules/vaultSharePrice";
 import { normalizeTraces, linkReads } from "./trace/traceGraph";
 import { readVaultState } from "./oracles/vaultReader";
+import { readMorphoSource, readMorphoReference } from "./oracles/morphoReader";
 import { sharePrice } from "./lib/vaultMath";
 import { BaselineStore } from "./baselines/baselineStore";
-import { VaultConfig } from "./registry/types";
+import { VaultConfig, MorphoConfig } from "./registry/types";
 import registryFile from "./registry/markets.json";
 
 /** Shared provider type; ethers Provider satisfies CallProvider. */
@@ -62,6 +63,11 @@ export function provideHandleTransaction(
     }
     for (const vault of involvedVaults) {
       findings.push(...(await evaluateVault(registry, vault, block, provider, baselines, true, txEvent.hash)));
+    }
+
+    // Morpho markets: active when the oracle, collateral, or loan is involved.
+    for (const morpho of involvedMorphos(registry, txEvent)) {
+      findings.push(...(await evaluateMorpho(morpho, block, now, provider, false)));
     }
 
     // Markets whose address is involved in this transaction.
@@ -201,6 +207,10 @@ export function provideHandleBlock(
       findings.push(...(await evaluateVault(registry, vault, block, provider, baselines, false, "")));
     }
 
+    for (const morpho of registry.morphos) {
+      findings.push(...(await evaluateMorpho(morpho, block, now, provider, true)));
+    }
+
     for (const market of registry.markets) {
       for (const symbol of market.assets) {
         const asset = registry.assets[symbol];
@@ -287,6 +297,71 @@ function vaultAsMarket(vault: VaultConfig): MarketConfig {
     marketKind: "euler-v2",
     address: vault.address,
     oracleAddress: vault.address,
+    assets: [],
+  };
+}
+
+/** Morpho markets whose oracle, collateral, or loan is involved in the tx. */
+function involvedMorphos(registry: Registry, txEvent: TransactionEvent): MorphoConfig[] {
+  const involved: MorphoConfig[] = [];
+  const seen = new Set<string>();
+  for (const address of Object.keys(txEvent.addresses)) {
+    const a = address.toLowerCase();
+    for (const m of registry.morphos) {
+      if (seen.has(m.marketId)) continue;
+      if (m.oracle.toLowerCase() === a || m.collateral.toLowerCase() === a || m.loan.toLowerCase() === a) {
+        involved.push(m);
+        seen.add(m.marketId);
+      }
+    }
+  }
+  return involved;
+}
+
+/**
+ * Evaluate a Morpho market: compare the oracle's collateral-per-loan price to an
+ * independent composed-Chainlink reference using the shared deviation rule.
+ */
+async function evaluateMorpho(
+  morpho: MorphoConfig,
+  block: number,
+  now: number,
+  provider: Provider,
+  watch: boolean
+): Promise<Finding[]> {
+  const source = await readMorphoSource(provider, morpho, block);
+  if (source === null) return [];
+  const reference = await readMorphoReference(provider, morpho, block);
+  const referenceReading: PriceReading | null = reference
+    ? { value: reference.value, decimals: reference.decimals }
+    : null;
+
+  const finding = evaluateDeviation({
+    market: morphoAsMarket(morpho),
+    asset: {
+      symbol: morpho.name,
+      address: morpho.collateral,
+      decimals: morpho.loanDecimals,
+      tier: "volatile",
+      maxDeviationBps: morpho.thresholdBps,
+    },
+    source: { value: source.value, decimals: source.decimals },
+    sourceUpdatedAt: BigInt(now),
+    reference: referenceReading,
+    nowSeconds: now,
+    force: !watch,
+    watch,
+  });
+  return finding ? [finding] : [];
+}
+
+function morphoAsMarket(morpho: MorphoConfig): MarketConfig {
+  return {
+    name: morpho.name,
+    protocol: "morpho-blue",
+    marketKind: "morpho-blue",
+    address: morpho.oracle,
+    oracleAddress: morpho.oracle,
     assets: [],
   };
 }
