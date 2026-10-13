@@ -154,6 +154,12 @@ detectors are unaffected.
 
 ```
 npm install
-npm start          # scan mainnet
+npm start          # scan mainnet (live)
 npm run tx <hash> --chainId 1
+npm run soak 30    # soak-test 30 live blocks; prints alert rate + breakdown
 ```
+
+`npm run soak [numBlocks] [startBlock]` drives the real handlers over live
+mainnet blocks (mirroring the CLI's event construction, including logs and
+`trace_block` traces) and reports findings/block, per-alert-id and per-severity
+breakdowns. Use it to gauge the production alert rate before publishing.
