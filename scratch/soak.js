@@ -87,9 +87,10 @@ async function scanBlock(blockNumber) {
     const from = (tx.from || "").toLowerCase();
     const touches = INTERESTING.has(to) || INTERESTING.has(from);
     if (touches) relevant++;
-    // Only run the full handler on relevant txs plus a small random sample, to
-    // keep runtime sane against a public RPC while still exercising no-op paths.
-    if (!touches && Math.random() > 0.01) continue;
+    // Run the transaction handler ONLY on txs touching something we track.
+    // Irrelevant txs cost an RPC round-trip and can never produce a finding,
+    // so skipping them keeps the soak feasible on a public RPC.
+    if (!touches) continue;
     try {
       const txEvent = cliUtils.createTransactionEvent(
         tx,
@@ -137,7 +138,7 @@ async function main() {
       errors++;
       console.error(`block ${n} ERROR: ${e.message}`);
     }
-    await sleep(60);
+    await sleep(0);
   }
 
   console.log("\n===== SOAK SUMMARY =====");

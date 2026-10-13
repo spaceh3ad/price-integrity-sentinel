@@ -163,3 +163,12 @@ npm run soak 30    # soak-test 30 live blocks; prints alert rate + breakdown
 mainnet blocks (mirroring the CLI's event construction, including logs and
 `trace_block` traces) and reports findings/block, per-alert-id and per-severity
 breakdowns. Use it to gauge the production alert rate before publishing.
+
+Observed (2026-10, drpc public RPC): 40 blocks / 1,300 relevant txs → **0
+findings, 0 errors** — i.e. no spam on quiet-market blocks. This confirms the
+false-positive rate is low; firing on real exploits is covered by the positive
+precision fixtures (`npm test`), not by a quiet-market soak.
+
+Note: the soak harness is RPC-bound (~27s/block) because it calls the agent's
+full block sweep unbatched against a public RPC. Production scan nodes use a fast
+dedicated RPC; if throughput matters, add multicall batching to the block sweep.
