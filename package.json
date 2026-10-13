@@ -1,11 +1,17 @@
 {
   "name": "price-integrity-sentinel",
+  "displayName": "Price-Integrity Sentinel",
   "version": "0.1.0",
-  "description": "Forta detection bot: oracle / price-integrity monitoring (deviation, staleness) across major lending markets",
+  "description": "Forta detection bot: oracle / price-integrity monitoring across major Ethereum lending markets and ERC-4626 vaults",
+  "longDescription": "Monitors oracle and price integrity across major Ethereum lending markets (Aave V3, Spark, Compound V3, Euler v2, Morpho Blue) and ERC-4626 vaults. Emits alerts for oracle deviation and staleness, trace-linked oracle manipulation, read-only reentrancy, and ERC-4626 vault share-price / donation attacks. Reference prices come from Chainlink (composed where needed) and Uniswap V3 TWAPs.",
+  "licenseUrl": "https://github.com/forta-network/forta-bot-sdk/blob/master/starter-project/LICENSE.md",
+  "promoUrl": "https://forta.org",
   "chainIds": [1],
   "scripts": {
     "build": "tsc",
-    "start": "npm run build && node dist/agent.js",
+    "start": "npm run start:dev",
+    "start:dev": "npm run build && forta-agent run",
+    "start:prod": "forta-agent run --prod",
     "test": "jest",
     "tx": "npm run build && forta-agent run --tx",
     "block": "npm run build && forta-agent run --block",
@@ -16,7 +22,9 @@
     "logs": "forta-agent logs",
     "push": "forta-agent push",
     "disable": "forta-agent disable",
-    "enable": "forta-agent enable"
+    "enable": "forta-agent enable",
+    "keyfile": "forta-agent keyfile",
+    "stake": "forta-agent stake"
   },
   "dependencies": {
     "bignumber.js": "^9.1.2",
