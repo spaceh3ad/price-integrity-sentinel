@@ -1,0 +1,48 @@
+{
+  "name": "Euler v2 USDC eVault @ 26175000",
+  "chainId": 1,
+  "block": 26175000,
+  "timestamp": 1791791363,
+  "market": "0x797DD80692c3b2dAdabCe8e30C07fDE5307D48a9",
+  "involved": [
+    "0x797DD80692c3b2dAdabCe8e30C07fDE5307D48a9"
+  ],
+  "calls": [
+    {
+      "to": "0x83B3b76873D36A28440cF53371dF404c42497136",
+      "block": 26175000,
+      "signature": "function getQuote(uint256 inAmount, address base, address quote) view returns (uint256)",
+      "inputs": [
+        "1000000",
+        "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+        "0x0000000000000000000000000000000000000348"
+      ],
+      "outputs": [
+        "999878720000000000"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206493",
+        "99987872",
+        "1791722386",
+        "1791722399",
+        "73786976294838206493"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": []
+}

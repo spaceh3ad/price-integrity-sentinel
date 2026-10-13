@@ -1,0 +1,109 @@
+{
+  "name": "Compound V3 USDC @ 26175000",
+  "chainId": 1,
+  "block": 26175000,
+  "timestamp": 1791791363,
+  "market": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
+  "involved": [
+    "0xc3d688B66703497DAA19211EEdff47f25384cdc3"
+  ],
+  "calls": [
+    {
+      "to": "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
+      "block": 26175000,
+      "signature": "function baseToken() view returns (address)",
+      "inputs": [],
+      "outputs": [
+        "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206493",
+        "99987872",
+        "1791722386",
+        "1791722399",
+        "73786976294838206493"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206493",
+        "99987872",
+        "1791722386",
+        "1791722399",
+        "73786976294838206493"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26175000,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+      "block": 26175000,
+      "signature": "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
+      "inputs": [
+        [
+          "1800",
+          "0"
+        ]
+      ],
+      "outputs": [
+        [
+          "34054791822083",
+          "34055147891543"
+        ],
+        [
+          "159419131141873459759373537333",
+          "159419327984236044230310477450"
+        ]
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26175000,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895849",
+        "256784510000",
+        "1791788124",
+        "1791788147",
+        "129127208515966895849"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26175000,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": []
+}

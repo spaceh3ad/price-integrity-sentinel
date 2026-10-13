@@ -184,19 +184,30 @@ function deriveMorphoDeviation() {
   console.log("wrote positive/morpho-wbtc-usdc.json expect:", out.expect.join(","));
 }
 
-derive("aave-v3-usdc", "aave-like", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
-// Compound V3 USDC's own oracle IS the Chainlink USDC reference feed. The TWAP
-// fallback (Uniswap V3 + ETH/USD) now provides an independent reference for it.
-deriveCompoundTwapDeviation(1.5);
-derive("euler-v2-usdc", "euler-v2", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
-derive("euler-v2-weth", "euler-v2", 1.1, ["PRICE-INTEGRITY-3"]); // 1000 bps: over 300, under FORCE (2000)
-deriveAaveManipulation();
-deriveAaveReadOnlyReentrancy();
+/**
+ * Regenerate every oracle-deviation positive fixture. Exposed as `main()` so
+ * scratch/derive-all.js can invoke it, while `node scratch/derive-positive.js`
+ * still works standalone.
+ */
+function main() {
+  derive("aave-v3-usdc", "aave-like", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
+  // Compound V3 USDC's own oracle IS the Chainlink USDC reference feed. The TWAP
+  // fallback (Uniswap V3 + ETH/USD) now provides an independent reference for it.
+  deriveCompoundTwapDeviation(1.5);
+  derive("euler-v2-usdc", "euler-v2", 1.5, ["PRICE-INTEGRITY-3-FORCE"]);
+  derive("euler-v2-weth", "euler-v2", 1.1, ["PRICE-INTEGRITY-3"]); // 1000 bps: over 300, under FORCE (2000)
+  deriveAaveManipulation();
+  deriveAaveReadOnlyReentrancy();
 
-deriveStale("compound-v3-usdc", 200000, ["PRICE-INTEGRITY-3-STALE"], "compound-v3-usdc-stale");
+  deriveStale("compound-v3-usdc", 200000, ["PRICE-INTEGRITY-3-STALE"], "compound-v3-usdc-stale");
 
-if (fs.existsSync(path.join(BENIGN, "morpho-wbtc-usdc.json"))) {
-  deriveMorphoDeviation();
-} else {
-  console.log("skip morpho positive (run scratch/record-morpho.js first)");
+  if (fs.existsSync(path.join(BENIGN, "morpho-wbtc-usdc.json"))) {
+    deriveMorphoDeviation();
+  } else {
+    console.log("skip morpho positive (run scratch/record-morpho.js first)");
+  }
 }
+
+module.exports = { main };
+
+if (require.main === module) main();

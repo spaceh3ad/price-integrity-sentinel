@@ -243,6 +243,63 @@ describe("agent", () => {
       const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
       expect(findings.some((f) => f.alertId === "PRICE-INTEGRITY-4-INFLATION")).toBe(true);
     });
+
+    it("falls back to static behavior while the adaptive window is not warmed", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 503;
+      // Benign: price unchanged from the seeded baseline (0 bps deviation).
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      const key = `vault:${VAULT.toLowerCase()}`;
+      const baselines = new BaselineStore({ [key]: { value: 1n * 10n ** 18n, decimals: 18 } });
+      // Fewer samples than the adaptive minimum: the z-score layer stays dormant.
+      baselines.record(key, 1.0);
+      baselines.record(key, 1.001);
+      baselines.record(key, 0.999);
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      expect(findings).toStrictEqual([]);
+    });
+
+    it("fires High from the adaptive layer for a spike inside the static threshold once warmed", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 504;
+      // +50 bps (1.005 vs 1.0) is inside the 100 bps static gate, but a huge
+      // z-score against the tight window below.
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [1_005n * 10n ** 15n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [1_000n * 10n ** 15n] });
+      const key = `vault:${VAULT.toLowerCase()}`;
+      const baselines = new BaselineStore({ [key]: { value: 1n * 10n ** 18n, decimals: 18 } });
+      // Warm the window with 10 tight samples (mean 1.0, sample stddev ~8.2e-4).
+      for (const v of [1.0, 1.001, 0.999, 1.0, 1.001, 0.999, 1.0, 1.001, 0.999, 1.0]) {
+        baselines.record(key, v);
+      }
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      const v = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-4");
+      expect(v.length).toBe(1);
+      expect(v[0].severity).toBe(FindingSeverity.High);
+      expect(v[0].metadata.reason).toBe("vault-share-price-anomaly");
+    });
+
+    it("emits exactly one finding when both the static and adaptive layers would fire", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 505;
+      // 2x share price: beyond the 100 bps static gate AND a large z-score.
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalAssets", { inputs: [], outputs: [2_000n * 10n ** 18n] });
+      provider.addCallTo(VAULT, BLOCK, VAULT_IFACE, "totalSupply", { inputs: [], outputs: [1_000n * 10n ** 18n] });
+      const key = `vault:${VAULT.toLowerCase()}`;
+      const baselines = new BaselineStore({ [key]: { value: 1n * 10n ** 18n, decimals: 18 } });
+      for (const v of [1.0, 1.001, 0.999, 1.0, 1.001, 0.999, 1.0, 1.001, 0.999, 1.0]) {
+        baselines.record(key, v);
+      }
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(VAULT);
+      const findings = await provideHandleTransaction(vaultRegistry, clock, provider as any, baselines)(tx as any);
+      const v = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-4");
+      expect(v.length).toBe(1);
+      // The static rule is authoritative when both agree.
+      expect(v[0].metadata.reason).toBe("vault-share-price");
+    });
   });
 
   describe("Morpho Blue (PRICE-INTEGRITY-3 via oracle)", () => {

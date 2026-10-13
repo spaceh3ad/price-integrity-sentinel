@@ -1,0 +1,79 @@
+{
+  "name": "Spark Pool @ 26182750",
+  "chainId": 1,
+  "block": 26182750,
+  "timestamp": 1791884639,
+  "market": "0xC13e21B648A5Ee794902342038FF3aDAB66BE987",
+  "involved": [
+    "0xC13e21B648A5Ee794902342038FF3aDAB66BE987"
+  ],
+  "calls": [
+    {
+      "to": "0x8105f69D9C41644c6A0803fDA7D03Aa70996cFD9",
+      "block": 26182750,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+      ],
+      "outputs": [
+        "100000000"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26182750,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206494",
+        "99984334",
+        "1791805192",
+        "1791805211",
+        "73786976294838206494"
+      ]
+    },
+    {
+      "to": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      "block": 26182750,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x8105f69D9C41644c6A0803fDA7D03Aa70996cFD9",
+      "block": 26182750,
+      "signature": "function getAssetPrice(address asset) view returns (uint256)",
+      "inputs": [
+        "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+      ],
+      "outputs": [
+        "250509773659"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26182750,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895891",
+        "250204422328",
+        "1791883882",
+        "1791883895",
+        "129127208515966895891"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26182750,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": []
+}

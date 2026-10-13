@@ -1,0 +1,37 @@
+{
+  "name": "Morpho Steakhouse USDC (vault) @ 26180000",
+  "chainId": 1,
+  "block": 26180000,
+  "timestamp": 1791851507,
+  "market": "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB",
+  "involved": [
+    "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB"
+  ],
+  "calls": [
+    {
+      "to": "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB",
+      "block": 26180000,
+      "signature": "function totalAssets() view returns (uint256)",
+      "inputs": [],
+      "outputs": [
+        "65039732063921"
+      ]
+    },
+    {
+      "to": "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB",
+      "block": 26180000,
+      "signature": "function totalSupply() view returns (uint256)",
+      "inputs": [],
+      "outputs": [
+        "56864912751629232544129242"
+      ]
+    }
+  ],
+  "expect": [],
+  "baseline": {
+    "vault": "0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB",
+    "value": "1143758",
+    "decimals": 6
+  },
+  "note": "Real mainnet ERC-4626 state; baseline seeded to the recorded share price => no finding."
+}

@@ -1,8 +1,12 @@
 import {
   BlockEvent,
+  EntityType,
   Finding,
+  FindingSeverity,
+  FindingType,
   HandleBlock,
   HandleTransaction,
+  Label,
   TransactionEvent,
   ethers,
   getEthersProvider,
@@ -22,6 +26,7 @@ import { readVaultState } from "./oracles/vaultReader";
 import { readMorphoSource, readMorphoReference } from "./oracles/morphoReader";
 import { sharePrice } from "./lib/vaultMath";
 import { BaselineStore } from "./baselines/baselineStore";
+import { isAnomalous, BaselineStats } from "./baselines/anomaly";
 import { VaultConfig, MorphoConfig } from "./registry/types";
 import registryFile from "./registry/markets.json";
 
@@ -30,6 +35,11 @@ type Provider = CallProvider & ethers.providers.Provider;
 
 /** Process-wide baseline store (bots are long-running). Injectable for tests. */
 const sharedBaselines = new BaselineStore();
+
+/** Minimum window samples before adaptive z-score detection engages. */
+const ADAPTIVE_MIN_SAMPLES = 8;
+/** Standard deviations from the window mean at which a share price is "anomalous". */
+const ADAPTIVE_Z_THRESHOLD = 6;
 
 /**
  * Transaction handler: for every tracked market involved in the tx, compare the
@@ -263,6 +273,21 @@ async function evaluateVault(
 
   if (current === null) return [];
 
+  // Adaptive layer: record every settled observation as a human asset/share
+  // number so a windowed z-score can catch moves the static bps gate misses
+  // (e.g. a fast, in-threshold creep). This runs before the cold-start return
+  // so the window warms even while the static baseline is absent.
+  const currentHuman = Number(current.value) / 10 ** current.decimals;
+  const windowStats = baselines.stats(key);
+  const warmed = windowStats.count >= ADAPTIVE_MIN_SAMPLES;
+  const anomalous =
+    warmed &&
+    isAnomalous(windowStats, currentHuman, {
+      minSamples: ADAPTIVE_MIN_SAMPLES,
+      zThreshold: ADAPTIVE_Z_THRESHOLD,
+    });
+  baselines.record(key, currentHuman);
+
   const baseline = baselines.get(key);
   if (baseline === undefined) {
     baselines.set(key, current);
@@ -284,10 +309,84 @@ async function evaluateVault(
     transactionHash,
   });
 
+  // Adaptive finding: fires only once the window is warmed and the current
+  // observation is a statistical outlier, and only when the static rule did not
+  // already fire — otherwise the same vault would emit two PRICE-INTEGRITY-4
+  // alerts for one observation. The static rule is the authoritative path.
+  const adaptive =
+    anomalous && finding === null
+      ? adaptiveVaultFinding(vault, state, current, currentHuman, windowStats, active, block, transactionHash)
+      : null;
+
   // Advance the baseline only when the price is within tolerance, so a sustained
   // manipulation is not "learned" as the new normal after one block.
   if (finding === null) baselines.set(key, current);
-  return finding ? [finding] : [];
+  return [finding, adaptive].filter((f): f is Finding => f !== null);
+}
+
+/**
+ * Adaptive PRICE-INTEGRITY-4 finding for a statistically anomalous share price.
+ * High for active transactions (matches the static rule's escalation), Medium
+ * for the idle watch sweep.
+ */
+function adaptiveVaultFinding(
+  vault: VaultConfig,
+  state: { totalAssets: bigint; totalSupply: bigint },
+  current: PriceReading,
+  currentHuman: number,
+  stats: BaselineStats,
+  active: boolean,
+  block: number,
+  transactionHash: string
+): Finding {
+  const alertId = active ? "PRICE-INTEGRITY-4" : "PRICE-INTEGRITY-4-WATCH";
+  const severity = active ? FindingSeverity.High : FindingSeverity.Medium;
+  const z = stats.stddev === 0 ? 0 : (currentHuman - stats.mean) / stats.stddev;
+  return Finding.fromObject({
+    name: "Vault share price anomaly",
+    description:
+      `Vault ${vault.name} share price ${currentHuman} is ${z.toFixed(2)} stddev ` +
+      `from its window mean ${stats.mean}`,
+    alertId,
+    protocol: "euler-v2",
+    type: FindingType.Suspicious,
+    severity,
+    metadata: {
+      vault: vault.address,
+      protocol: "euler-v2",
+      asset: vault.asset,
+      totalAssets: state.totalAssets.toString(),
+      totalSupply: state.totalSupply.toString(),
+      sharePrice: current.value.toString(),
+      shareDecimals: String(vault.shareDecimals),
+      windowCount: String(stats.count),
+      windowMean: String(stats.mean),
+      windowStddev: String(stats.stddev),
+      zScore: z.toFixed(4),
+      reason: "vault-share-price-anomaly",
+      blockNumber: String(block),
+    },
+    labels: [
+      Label.fromObject({
+        entityType: EntityType.Address,
+        entity: vault.address,
+        label: "market",
+        confidence: 0.9,
+      }),
+      Label.fromObject({
+        entityType: EntityType.Address,
+        entity: vault.asset,
+        label: "token",
+        confidence: 1,
+      }),
+      Label.fromObject({
+        entityType: EntityType.Transaction,
+        entity: transactionHash,
+        label: "vault-share-price-anomaly",
+        confidence: 0.5,
+      }),
+    ],
+  });
 }
 
 function vaultAsMarket(vault: VaultConfig): MarketConfig {

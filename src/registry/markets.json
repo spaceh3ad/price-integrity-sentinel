@@ -61,7 +61,7 @@
       "name": "Spark Pool",
       "protocol": "spark",
       "marketKind": "aave-like",
-      "address": "0xC13e21B648A5Ee8110465ec9c42cffa83f86CB79",
+      "address": "0xC13e21B648A5Ee794902342038FF3aDAB66BE987",
       "oracleAddress": "0x8105f69D9C41644c6A0803fDA7D03Aa70996cFD9",
       "assets": [
         "USDC",

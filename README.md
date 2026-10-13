@@ -23,6 +23,12 @@ network (only stale-price bots existed).
 | `PRICE-INTEGRITY-4-INFLATION` | Critical | Vault has assets but zero share supply (first-depositor inflation-attack setup) |
 | `PRICE-INTEGRITY-4-WATCH` | Medium | Vault share-price move while idle |
 
+Both `PRICE-INTEGRITY-4` variants also fire from an **adaptive z-score layer**
+(`reason: vault-share-price-anomaly`): once the vault's rolling window has ≥ 8
+samples, a move ≥ 6σ from the window mean is flagged even if it sits inside the
+static bps gate. The static rule is authoritative and the adaptive layer stays
+silent when it already fires, so one observation yields one alert at most.
+
 Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 `price`, `reference`, `deviationBps`, `thresholdBps`, `reason`) and labels
 (`token`, `oracle`, and `market`/`victim`).
@@ -67,14 +73,15 @@ agent.ts        thin orchestration + JSON registry wiring
   └─ oracles/   reader.ts + reference.ts + twapReader.ts + vaultReader.ts   [network seam]
   └─ trace/     traceGraph.ts (PURE: traces -> mutate->read links)
   └─ rules/     deviation.ts + manipulation.ts + readOnlyReentrancy.ts + vaultSharePrice.ts  (PURE)
-  └─ lib/       math.ts (bps/deviation) + vaultMath.ts (share price) + time.ts (injected Clock)
-  └─ baselines/ baselineStore.ts (in-memory last-settled price per vault)
+  └─ lib/       math.ts (bps/deviation) + vaultMath.ts (share price) + morphoMath.ts + time.ts (injected Clock)
+  └─ baselines/ baselineStore.ts (last-settled price + rolling window) + anomaly.ts (z-score)
   └─ registry/  markets.json + typed loader
 ```
 
 Vault baselines are seeded on first observation (no finding on cold start) and
 advanced only when the share price is within tolerance, so a sustained
-manipulation is never "learned" as the new normal.
+manipulation is never "learned" as the new normal. A rolling window (64 samples)
+feeds an adaptive z-score layer that catches in-threshold creep once warmed.
 
 `readSource` / `readReference` / `readTwapReference` are fail-closed: any revert
 yields `null`, never a throw, so the handler can never crash on an untracked or
@@ -92,7 +99,18 @@ npm test
 - **Precision gate** (`test/precision/`): blocking. Replays recorded mainnet
   fixtures. Requires **0 findings** on the benign corpus and that every positive
   fires. The corpus is real mainnet call data (`scratch/record.js`); positives are
-  derived by perturbing only the market's own oracle output (`scratch/derive-positive.js`).
+  derived by perturbing only the market's own oracle output.
+
+Regenerate all positives from one place:
+
+```
+node scratch/derive-all.js   # oracle, TWAP, manipulation, reentrancy, vault positives
+```
+
+`derive-all.js` is idempotent and never deletes files (the earlier split across two
+scripts once orphaned the vault positives). Record a new market fixture with
+`node scratch/record.js <block> <marketAddress> <outName>`; the Morpho fixture has
+its own recorder (`scratch/record-morpho.js`).
 
 ## Known v1 limitations (by design, tier-2)
 
@@ -128,8 +146,8 @@ detectors are unaffected.
 3. ~~Read-only reentrancy (PRICE-INTEGRITY-2)~~ ✅
 4. ~~ERC-4626 vault share-price / donation rule (PRICE-INTEGRITY-4)~~ ✅
 5. ~~Morpho Blue per-market enumeration (WBTC/USDC, composed Chainlink reference)~~ ✅
-6. Adaptive/windowed baselines (replace the single-value store).
-7. Accumulate a larger real benign corpus (many blocks/markets) to harden the FP gate.
+6. ~~Adaptive/windowed baselines (z-score layer over a 64-sample rolling window)~~ ✅
+7. Accumulate a larger real benign corpus — now unified via `scratch/derive-all.js`.
 8. Extend the TWAP reference to other self-referential markets; add more Morpho markets.
 
 ## Run locally

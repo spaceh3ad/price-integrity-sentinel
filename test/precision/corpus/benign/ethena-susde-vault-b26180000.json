@@ -1,0 +1,37 @@
+{
+  "name": "Ethena sUSDe (vault) @ 26180000",
+  "chainId": 1,
+  "block": 26180000,
+  "timestamp": 1791851507,
+  "market": "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497",
+  "involved": [
+    "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497"
+  ],
+  "calls": [
+    {
+      "to": "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497",
+      "block": 26180000,
+      "signature": "function totalAssets() view returns (uint256)",
+      "inputs": [],
+      "outputs": [
+        "1211936752516929031512508387"
+      ]
+    },
+    {
+      "to": "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497",
+      "block": 26180000,
+      "signature": "function totalSupply() view returns (uint256)",
+      "inputs": [],
+      "outputs": [
+        "967416478611890806121943581"
+      ]
+    }
+  ],
+  "expect": [],
+  "baseline": {
+    "vault": "0x9D39A5DE30e57443BfF2A8307A4256c8797A3497",
+    "value": "1252755952902405680",
+    "decimals": 18
+  },
+  "note": "Real mainnet ERC-4626 state (distinct block); baseline seeded to the recorded share price => no finding."
+}

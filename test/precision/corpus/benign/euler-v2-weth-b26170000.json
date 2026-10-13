@@ -1,0 +1,48 @@
+{
+  "name": "Euler v2 WETH eVault @ 26170000",
+  "chainId": 1,
+  "block": 26170000,
+  "timestamp": 1791731219,
+  "market": "0xD8b27CF359b7D15710a5BE299AF6e7Bf904984C2",
+  "involved": [
+    "0xD8b27CF359b7D15710a5BE299AF6e7Bf904984C2"
+  ],
+  "calls": [
+    {
+      "to": "0x83B3b76873D36A28440cF53371dF404c42497136",
+      "block": 26170000,
+      "signature": "function getQuote(uint256 inAmount, address base, address quote) view returns (uint256)",
+      "inputs": [
+        "1000000000000000000",
+        "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "0x0000000000000000000000000000000000000348"
+      ],
+      "outputs": [
+        "2504880000000000000000"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26170000,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895828",
+        "250488000000",
+        "1791730084",
+        "1791730103",
+        "129127208515966895828"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26170000,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": []
+}
