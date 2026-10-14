@@ -30,25 +30,44 @@ required for `PRICE-INTEGRITY-1` (manipulation) and `PRICE-INTEGRITY-2`
 (read-only reentrancy); `useTraceData` is already `true`. Without trace support
 those two detectors silently no-op (everything else still works).
 
-## 3. Prepare the deploy key
+## 3. Prepare the deploy key (keyfile)
 
-The bot owner is the address in the keyfile. Create/import it once:
+**Important:** `npm run keyfile` does **not** create a keyfile — it only prints the
+path/address of one that already exists in `~/.forta`. If the keystore is empty it
+fails with `The "path" argument must be of type string. Received undefined`.
+
+Create the keyfile with the bundled helper (a Forta/keythereum JSON keystore in
+`~/.forta`; it round-trip-verifies itself):
 
 ```bash
-npm run keyfile
+# Import an existing funded key (preferred if you already hold FORT):
+FORTA_PK=0x<your-64-hex-private-key> npm run make-keyfile -- --import
+
+# or generate a brand-new wallet (fund it afterwards):
+npm run make-keyfile -- --new
 ```
 
-This writes `/.forta/priv_key_pass.json`-style config; keep the password safe and
-out of version control. Then reference it from a **gitignored** local config
-(the CLI reads these keys, they are secrets):
+The password is prompted (hidden) by default, or set `FORTA_KEYFILE_PASSWORD`.
+Pass the private key via the `FORTA_PK` env var so it never lands in shell history
+or argv. The script prints the derived address; **fund that address with FORT +
+MATIC on Polygon**.
+
+Then point the CLI at it via a **gitignored** `forta.config.local.json` (these are
+secrets — never commit them):
 
 ```jsonc
 // forta.config.local.json  (NOT committed)
 {
-  "keyfile": "/absolute/path/to/keyfile.json",
+  "keyfile": "/Users/you/.forta/UTC--...--<address>",
   "keyfilePassword": "your-password",
   "agentRegistryJsonRpcUrl": "https://polygon-rpc.com"   // a reliable Polygon RPC
 }
+```
+
+Verify it resolves before publishing:
+
+```bash
+forta-agent keyfile --config forta.config.local.json   # prints path + address
 ```
 
 Run publish/stake with that config: `forta-agent publish --config forta.config.local.json`.
