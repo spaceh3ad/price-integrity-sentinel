@@ -122,6 +122,7 @@ describe("precision gate", () => {
       "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2", // Aave V3 Pool
       "0xC13e21B648A5Ee794902342038FF3aDAB66BE987", // Spark Pool
       "0xc3d688B66703497DAA19211EEdff47f25384cdc3", // Compound V3 USDC
+      "0x3Afdc9BCA9213A35503b077a6072F3D0d5AB0840", // Compound V3 USDT
       "0x797DD80692c3b2dAdabCe8e30C07fDE5307D48a9", // Euler v2 USDC eVault
       "0xD8b27CF359b7D15710a5BE299AF6e7Bf904984C2", // Euler v2 WETH eVault
     ];

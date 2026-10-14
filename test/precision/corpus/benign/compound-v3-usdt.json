@@ -1,0 +1,88 @@
+{
+  "name": "Compound V3 USDT @ 26177714",
+  "chainId": 1,
+  "block": 26177714,
+  "timestamp": 1791824015,
+  "market": "0x3Afdc9BCA9213A35503b077a6072F3D0d5AB0840",
+  "involved": [
+    "0x3Afdc9BCA9213A35503b077a6072F3D0d5AB0840"
+  ],
+  "calls": [
+    {
+      "to": "0x3Afdc9BCA9213A35503b077a6072F3D0d5AB0840",
+      "block": 26177714,
+      "signature": "function baseToken() view returns (address)",
+      "inputs": [],
+      "outputs": [
+        "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+      ]
+    },
+    {
+      "to": "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      "block": 26177714,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "73786976294838206493",
+        "99890608",
+        "1791815977",
+        "1791815999",
+        "73786976294838206493"
+      ]
+    },
+    {
+      "to": "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      "block": 26177714,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    },
+    {
+      "to": "0x11b815efB8f581194ae79006d24E0d814B7697F6",
+      "block": 26177714,
+      "signature": "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
+      "inputs": [
+        [
+          "1800",
+          "0"
+        ]
+      ],
+      "outputs": [
+        [
+          "-34061423594387",
+          "-34061779928963"
+        ],
+        [
+          "796807564621479338665596215388",
+          "796808302734702244906966421839"
+        ]
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177714,
+      "signature": "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+      "inputs": [],
+      "outputs": [
+        "129127208515966895864",
+        "251771000000",
+        "1791823872",
+        "1791823895",
+        "129127208515966895864"
+      ]
+    },
+    {
+      "to": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      "block": 26177714,
+      "signature": "function decimals() view returns (uint8)",
+      "inputs": [],
+      "outputs": [
+        "8"
+      ]
+    }
+  ],
+  "expect": [],
+  "note": "Real mainnet state at block 26,177,714. Compound V3 USDT's own oracle IS the Chainlink USDT/USD feed, so the AP reference is the independent USDT/WETH 0.05% TWAP (base=token1, inverted). Deviation 34 bps < the 100 bps USDT threshold => benign."
+}

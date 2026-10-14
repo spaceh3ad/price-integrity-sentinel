@@ -38,10 +38,11 @@ Every finding carries `metadata` (`market`, `protocol`, `oracle`, `asset`,
 
 | Market | Adapter | Oracle | Reference |
 |---|---|---|---|
-| Aave V3 Pool | `aave-like` (`getAssetPrice`) | `0x54586bE6…C0C2` | Chainlink |
-| Spark Pool | `aave-like` (`getAssetPrice`) | `0x8105f69D…cFD9` | Chainlink |
-| Compound V3 USDC | `compound-v3` (base feed round) | `0x8fFfFfd4…18f6` | Chainlink |
-| Euler v2 USDC/WETH eVault | `euler-v2` (`getQuote` → UoA) | `0x83B3b768…7136` | Chainlink |
+| Aave V3 Pool | `aave-like` (`getAssetPrice`) | `0x54586bE6…C0C2` | per-asset TWAP else Chainlink |
+| Spark Pool | `aave-like` (`getAssetPrice`) | `0x8105f69D…cFD9` | per-asset TWAP else Chainlink |
+| Compound V3 USDC | `compound-v3` (base feed round) | `0x8fFfFfd4…18f6` | Uniswap V3 TWAP (USDC/WETH × ETH/USD) |
+| Compound V3 USDT | `compound-v3` (base feed round) | `0x3E7d1eAB…e32D` | Uniswap V3 TWAP (USDT/WETH × ETH/USD, inverted) |
+| Euler v2 USDC/WETH eVault | `euler-v2` (`getQuote` → UoA) | `0x83B3b768…7136` | per-asset TWAP else Chainlink |
 | Morpho WBTC/USDC | `morpho-blue` (`price()`) | `0xDddd770B…6b83` | Chainlink composed (WBTC/BTC × BTC/USD ÷ USDC/USD) |
 
 Tracked ERC-4626 vaults (share-price / donation attacks):
@@ -52,7 +53,9 @@ Tracked ERC-4626 vaults (share-price / donation attacks):
 | Morpho Steakhouse USDC | USDC (6d) | 50 bps |
 | Euler v2 USDC eVault | USDC (6d) | 50 bps |
 
-Assets tracked: USDC, USDT, DAI (stable, 50 bps), WETH, WBTC (volatile, 300 bps).
+Assets tracked: USDC, USDT, DAI (stable; USDC 50 bps, USDT/DAI 100 bps), WETH, WBTC (volatile, 300 bps).
+
+Independent TWAP references (per asset, `twaps` in `markets.json`): USDC, USDT, DAI.
 
 ## Thresholds
 
@@ -117,8 +120,12 @@ its own recorder (`scratch/record-morpho.js`).
 
 - Aave/Spark/Euler oracles do not expose a freshness timestamp, so staleness
   detection applies to Compound-style Chainlink markets and Morpho.
-- The TWAP reference is currently configured for Compound V3 USDC only; extending
-  it to other self-referential markets is a matter of adding the `twap` block.
+- Independent Uniswap V3 TWAP references are configured **per asset** (`twaps` in
+  `markets.json`) for the stables USDC/USDT/DAI, so *every* market pricing those
+  assets — including ones whose own oracle **is** the Chainlink reference feed —
+  gets a non-degenerate comparison. A pool whose tracked asset is `token1`
+  (USDT/WETH) is handled by the invertible `base` field. Extending to more assets
+  is a matter of adding a `twaps` entry.
 - Morpho markets are keyed by bytes32 id (singleton); activation is by oracle /
   collateral / loan involvement. One market (WBTC/USDC) is seeded; adding more is
   a matter of appending `morphos[]` entries.
@@ -129,8 +136,12 @@ For markets whose own oracle is *not* the Chainlink feed we use, the reference i
 the Chainlink aggregator directly. For self-referential markets (e.g. Compound V3
 USDC, whose oracle **is** the Chainlink USDC feed), the reference is an
 independent **Uniswap V3 TWAP** — `TWAP(WETH/USDC) × Chainlink ETH/USD` — so a
-manipulation of the market's Chainlink pricing is still caught. Both paths are
-covered by the precision gate.
+manipulation of the market's Chainlink pricing is still caught. TWAPs are keyed
+**per asset** (`twaps`), so one entry covers every market pricing that asset; a
+pool that lists the tracked asset as `token1` (USDT/WETH) is inverted via
+`base: "token1"`. Both paths are covered by the precision gate. Structurally
+invalid answers (a non-positive price) short-circuit the comparison entirely and
+raise `PRICE-INTEGRITY-5` instead.
 
 ## Trace data
 
@@ -149,7 +160,7 @@ detectors are unaffected.
 5. ~~Morpho Blue per-market enumeration (WBTC/USDC, composed Chainlink reference)~~ ✅
 6. ~~Adaptive/windowed baselines (z-score layer over a 64-sample rolling window)~~ ✅
 7. Accumulate a larger real benign corpus — now unified via `scratch/derive-all.js`.
-8. Extend the TWAP reference to other self-referential markets; add more Morpho markets.
+8. ~~Extend the TWAP reference to other self-referential markets~~ ✅ (per-asset `twaps` for USDC/USDT/DAI) — remaining: add more Morpho markets and more assets.
 
 ## Run locally
 

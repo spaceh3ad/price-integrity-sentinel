@@ -113,6 +113,16 @@
       ]
     },
     {
+      "name": "Compound V3 USDT",
+      "protocol": "compound-v3",
+      "marketKind": "compound-v3",
+      "address": "0x3Afdc9BCA9213A35503b077a6072F3D0d5AB0840",
+      "oracleAddress": "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      "assets": [
+        "USDT"
+      ]
+    },
+    {
       "name": "Euler v2 USDC eVault",
       "protocol": "euler-v2",
       "marketKind": "euler-v2",
