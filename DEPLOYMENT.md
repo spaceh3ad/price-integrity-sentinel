@@ -52,25 +52,36 @@ Pass the private key via the `FORTA_PK` env var so it never lands in shell histo
 or argv. The script prints the derived address; **fund that address with FORT +
 MATIC on Polygon**.
 
-Then point the CLI at it via a **gitignored** `forta.config.local.json` (these are
-secrets — never commit them):
+Then point the CLI at it. The Forta CLI reads config from **two** files and
+**merges** them (global first, then the project file overrides):
 
-```jsonc
-// forta.config.local.json  (NOT committed)
+- **Global (secrets): `~/.forta/forta.config.json`** — put the keyfile path +
+  password here. It lives outside the repo, so it can never be committed.
+- **Project: `./forta.config.json`** — non-secret settings (RPCs, chainId). Already
+  committed and includes the Polygon RPC override.
+
+Create the global secrets file:
+
+```bash
+cat > ~/.forta/forta.config.json <<'JSON'
 {
   "keyfile": "/Users/you/.forta/UTC--...--<address>",
-  "keyfilePassword": "your-password",
-  "agentRegistryJsonRpcUrl": "https://polygon-rpc.com"   // a reliable Polygon RPC
+  "keyfilePassword": "your-password"
 }
+JSON
 ```
 
 Verify it resolves before publishing:
 
 ```bash
-forta-agent keyfile --config forta.config.local.json   # prints path + address
+npm run keyfile     # prints "path:" and "address:" if the config is correct
 ```
 
-Run publish/stake with that config: `forta-agent publish --config forta.config.local.json`.
+> Note: the CLI's default Polygon RPC (`polygon-rpc.com`) is disabled
+> ("tenant disabled"). The committed project config overrides it via
+> `agentRegistryJsonRpcUrl`. If you pass `--config`, that file **replaces** the
+> project config (they don't nest), so include the RPC override there too — or
+> simply don't pass `--config` and rely on the global+project merge.
 
 ## 4. Publish to the bot registry
 
@@ -80,7 +91,8 @@ npm run publish
 
 This builds the Docker image, pushes it, and registers the agent in the Forta
 agent registry (`0x61447385B019187daa48e91c55c02AF1F1f3F863`). Note the printed
-**bot ID**.
+**bot ID**. `info` will still error until the bot is registered — that is expected
+pre-publish.
 
 ### Known gotcha: `502 Bad Gateway` on push
 
