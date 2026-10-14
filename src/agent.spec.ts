@@ -45,6 +45,7 @@ const IFACE = new ethers.utils.Interface([
   "function baseToken() view returns (address)",
   "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
   "function decimals() view returns (uint8)",
+  "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
 ]);
 
 describe("agent", () => {
@@ -398,6 +399,72 @@ describe("agent", () => {
       const block = new TestBlockEvent().setNumber(BLOCK).setTimestamp(NOW);
       const findings = await provideHandleBlock(registry, clock, provider as any)(block as any);
       expect(findings).toStrictEqual([]);
+    });
+  });
+
+  describe("self-referential oracle falls back to a TWAP reference", () => {
+    const POOL = "0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640";
+    const ETH_FEED = "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419";
+    const WETH = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
+    // WETH per USDC -> integer tick for the USDC/WETH pool (dec0=6, dec1=18).
+    const tickFor = (wethPerUsdc: number) =>
+      Math.round(Math.log(wethPerUsdc / 1e-12) / Math.log(1.0001));
+
+    const twapRegistry = buildRegistry({
+      ...registryFile,
+      twaps: {
+        USDC: {
+          pool: POOL,
+          token0: USDC,
+          token0Decimals: 6,
+          token1: WETH,
+          token1Decimals: 18,
+          windowSeconds: 1800,
+          quoteFeed: ETH_FEED,
+          base: "token0",
+        },
+      },
+    });
+
+    const setupTwap = (provider: MockEthersProvider, BLOCK: number, wethPerUsdc: number) => {
+      const tick = tickFor(wethPerUsdc);
+      const tc0 = 34_000_000_000_000n;
+      const tc1 = tc0 + BigInt(tick * 1800);
+      provider.addCallTo(POOL, BLOCK, IFACE, "observe", {
+        inputs: [[1800, 0]],
+        outputs: [[tc0, tc1], [0n, 0n]],
+      });
+      provider.addCallTo(ETH_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 250_000_000_000n, 0n, 0n, 1n],
+      });
+      provider.addCallTo(ETH_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+    };
+
+    it("fires when the oracle (== the reference feed) is flat but the pool moved", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 800;
+      // Aave's oracle returns the very Chainlink feed we would reference: flat $1.00.
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_000_000n] });
+      // Independent USDC/WETH TWAP implies ~$0.88 at ETH = $2500.
+      setupTwap(provider, BLOCK, 0.88 / 2500);
+
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      const findings = await provideHandleTransaction(twapRegistry, clock, provider as any)(tx as any);
+      const dev = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3");
+      expect(dev.length).toBe(1);
+      expect(Number(dev[0].metadata.deviationBps)).toBeGreaterThan(500);
+    });
+
+    it("does not fire when the TWAP agrees with the oracle", async () => {
+      const provider = new MockEthersProvider();
+      const BLOCK = 801;
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_000_000n] });
+      setupTwap(provider, BLOCK, 1.0 / 2500);
+
+      const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      const findings = await provideHandleTransaction(twapRegistry, clock, provider as any)(tx as any);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3")).toStrictEqual([]);
     });
   });
 });

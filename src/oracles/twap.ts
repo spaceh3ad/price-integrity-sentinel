@@ -34,29 +34,39 @@ export interface TwapUsdInput {
   token0Decimals: number;
   token1Decimals: number;
   /**
-   * USD price of token1 (the quote asset, e.g. WETH), as a reading with its own
-   * decimals. Null when unavailable => the reference cannot be computed.
+   * USD price of the quote token (the pool side that is NOT the base), as a
+   * reading with its own decimals. Null when unavailable => no reference.
    */
   quoteUsd: PriceReading | null;
   /** USD decimals the reference should be expressed in. */
   usdDecimals?: number;
+  /** Which pool token the price is for. Defaults to "token0". */
+  base?: "token0" | "token1";
 }
 
 /**
- * Compute a USD price for token0 from a token0/token1 Uniswap V3 TWAP and the
- * USD price of token1. Returns null when the quote price is unusable.
+ * Compute a USD price for the base token from a base/quote Uniswap V3 TWAP and
+ * the USD price of the quote token. Returns null when the quote price is
+ * unusable.
  */
 export function twapUsdReference(input: TwapUsdInput): SourceReading | null {
   const { tick, token0Decimals, token1Decimals, quoteUsd } = input;
+  const base = input.base ?? "token0";
   const usdDecimals = input.usdDecimals ?? 8;
   if (!quoteUsd || quoteUsd.value <= 0n) return null;
 
   const token1PerToken0 = priceToken1PerToken0(tick, token0Decimals, token1Decimals);
+  if (token1PerToken0.isLessThanOrEqualTo(0)) return null;
   const quoteUsdHuman = new BigNumber(quoteUsd.value.toString()).dividedBy(
     new BigNumber(10).pow(quoteUsd.decimals)
   );
-  const usdPerToken0 = token1PerToken0.multipliedBy(quoteUsdHuman);
-  const scaled = usdPerToken0.multipliedBy(new BigNumber(10).pow(usdDecimals)).integerValue(
+  // token1PerToken0 is quote-per-base only when the base is token0; otherwise it
+  // is base-per-quote and must be inverted.
+  const usdPerBase =
+    base === "token0"
+      ? token1PerToken0.multipliedBy(quoteUsdHuman)
+      : new BigNumber(1).dividedBy(token1PerToken0).multipliedBy(quoteUsdHuman);
+  const scaled = usdPerBase.multipliedBy(new BigNumber(10).pow(usdDecimals)).integerValue(
     BigNumber.ROUND_HALF_UP
   );
 

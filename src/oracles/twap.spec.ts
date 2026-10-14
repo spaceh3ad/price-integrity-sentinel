@@ -46,6 +46,21 @@ describe("oracles/twap math", () => {
       expect(ref!.decimals).toBe(8);
     });
 
+    it("inverts the pair when the base asset is token1 (USDT/WETH)", () => {
+      // 1 WETH = 2500 USDT => 1 USDT = 4e-4 WETH; ETH = 2500 USD => ~1.00 USD per USDT
+      const tick = Math.log(2500 * 1e-12) / Math.log(1.0001);
+      const ref = twapUsdReference({
+        tick,
+        token0Decimals: 18,
+        token1Decimals: 6,
+        quoteUsd: { value: 250_000_000_000n, decimals: 8 },
+        base: "token1",
+      });
+      expect(ref!.value).toBeGreaterThan(99_000_000n);
+      expect(ref!.value).toBeLessThan(101_000_000n);
+      expect(ref!.decimals).toBe(8);
+    });
+
     it("returns null when the quote USD price is unusable", () => {
       expect(
         twapUsdReference({

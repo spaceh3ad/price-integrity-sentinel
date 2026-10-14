@@ -14,7 +14,7 @@ import {
 import { Clock, systemClock } from "./lib/time";
 import { PriceReading, deviationBps } from "./lib/math";
 import { buildRegistry, MarketConfig, Registry, thresholdBpsFor } from "./registry/types";
-import { CallProvider, readSource } from "./oracles/reader";
+import { CallProvider, readSource, SourceReading } from "./oracles/reader";
 import { readReference } from "./oracles/reference";
 import { readTwapReference } from "./oracles/twapReader";
 import { evaluateDeviation } from "./rules/deviation";
@@ -145,8 +145,7 @@ async function detectManipulation(
 
     const source = await readSource(provider, market, asset, block);
     if (source === null) continue;
-    const twapRef = await readTwapReference(provider, market, block);
-    const reference = twapRef ?? (await readReference(provider, asset, block));
+    const reference = await referenceFor(registry, asset, block, provider);
     if (reference === null) continue;
 
     const devBps = deviationBps(
@@ -478,9 +477,8 @@ async function evaluateMarket(
   if (source === null) return [];
 
   // Prefer an independent TWAP reference when the market's own oracle is the
-  // Chainlink feed we would otherwise compare against (self-referential).
-  const twapRef = await readTwapReference(provider, market, block);
-  const reference = twapRef ?? (await readReference(provider, asset, block));
+  // same Chainlink feed we would otherwise compare against (self-referential).
+  const reference = await referenceFor(registry, asset, block, provider);
   const referenceReading: PriceReading | null = reference
     ? { value: reference.value, decimals: reference.decimals }
     : null;
@@ -497,6 +495,26 @@ async function evaluateMarket(
   });
 
   return finding ? [finding] : [];
+}
+
+/**
+ * Independent reference price for `asset` at `block`. Prefers a per-asset
+ * Uniswap V3 TWAP, which is required when the market's own oracle *is* the
+ * asset's Chainlink feed (otherwise the comparison is self-referential and
+ * degenerate). Falls back to the asset's Chainlink reference feed.
+ */
+async function referenceFor(
+  registry: Registry,
+  asset: Registry["assets"][string],
+  block: number,
+  provider: Provider
+): Promise<SourceReading | null> {
+  const twap = registry.twaps[asset.symbol];
+  if (twap) {
+    const twapRef = await readTwapReference(provider, twap, block);
+    if (twapRef) return twapRef;
+  }
+  return readReference(provider, asset, block);
 }
 
 /** Default export wiring the real provider and JSON registry. */

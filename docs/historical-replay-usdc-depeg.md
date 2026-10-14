@@ -4,50 +4,60 @@ This records an empirical test of the bot against the **real March 2023 USDC
 depeg** (SVB), replaying true historical mainnet state (archive RPC) through the
 bot's own readers and rules.
 
-## Result: the bot catches it
+## Result: the bot catches the depeg, and no longer has a blind spot
 
-Real handler output (`handleBlock`) at peak depeg, using historical oracle values:
+Real reader output (source vs. independent reference) at the peak of the depeg:
 
-| Block | Alert | Severity | Detail |
-|---|---|---|---|
-| 16,802,000 | `PRICE-INTEGRITY-3-WATCH` | Medium | Spark Pool USDC deviation **94 bps** (threshold 50) |
-| 16,804,000 | `PRICE-INTEGRITY-3-WATCH` | Medium | Spark Pool USDC deviation **989 bps** |
-| 16,806,000 | `PRICE-INTEGRITY-3-WATCH` | Medium | Spark Pool USDC deviation **841 bps** |
+| Block | Market | Asset | source | reference | ref kind | dev | fires |
+|---|---|---|---|---|---|---|---|
+| 16,802,000 | Spark Pool | USDC | 1.0000 | 0.9868 | twap | **+133 bps** | ✅ |
+| 16,804,000 | Spark Pool | USDC | 1.0000 | 0.9143 | twap | **+937 bps** | ✅ |
+| 16,806,000 | Spark Pool | USDC | 1.0000 | 0.9226 | twap | **+839 bps** | ✅ |
+| 16,810,000 | Spark Pool | USDC | 1.0000 | 0.9726 | twap | **+282 bps** | ✅ |
+| 16,802,000 | Aave V3 Pool | USDC | 0.9907 | 0.9868 | twap | +38 bps | — |
+| 16,804,000 | Aave V3 Pool | USDC | 0.9100 | 0.9143 | twap | −46 bps | — |
+| 16,806,000 | Aave V3 Pool | USDC | 0.9224 | 0.9226 | twap | −2 bps | — |
 
-The deviation detector fires from **16,802,000 onward** — the onset of the depeg
-— and again on the recovery. On an *active* market (a tx touching Spark) the same
-condition escalates to High/Critical (covered by unit tests; the historical
-blocks had no Spark-pool tx to demonstrate in-place).
+The deviation detector fires on **Spark from 16,802,000 onward** (onset) and again
+on the recovery. On an *active* market (a tx touching Spark) the same condition
+escalates to High/Critical.
 
-## Why Spark caught it and Aave did not
+## What the two markets show
 
-This is the important nuance the replay exposed:
+- **Spark's USDC oracle was frozen at exactly `$1.00`** while USDC traded down to
+  ~`$0.91`. That is a genuine **stale/lagging-oracle** event — a market lending
+  against a stale `$1.00` USDC while it trades at `$0.91` is under-collateralized.
+  The bot flags exactly that (up to +937 bps).
+- **Aave's USDC oracle tracked the market down correctly** (fell to `0.91`), so
+  compared against an independent price there is only a small, normal basis
+  (38–46 bps, under the 50 bps threshold) — so **no alert**. That is the correct
+  outcome: Aave's oracle did not fail.
 
-- **Aave V3 and Spark both source USDC price from Chainlink** — but their feeds
-  diverged during the depeg. Aave's oracle tracked the market down (its USDC
-  price moved to ~0.91), so `source == reference` → 0 bps → no alert.
-  **Spark's USDC oracle did not update** (stayed 1.00) while our Chainlink
-  reference moved to 0.91 → a large, real deviation → alert.
-- This is a genuine catch of a **stale/lagging oracle during a real depeg** — a
-  real risk (a market lending against a stale $1.00 USDC while USDC trades at
-  $0.91 is under-collateralized). The bot flags exactly that.
-- **Compound V3 USDC** was validated via the Uniswap V3 TWAP fallback: the TWAP
-  tracked the depeg within tens of bps of Chainlink (dev < 50 bps threshold at
-  most blocks), so it did **not** false-positive — the TWAP reference behaved as
-  designed.
+## The blind spot this replay used to expose — now closed
 
-## Honest limitations this exposes
+Before the fix, Aave USDC was compared against the *very Chainlink feed its own
+oracle reads* (`source == reference` → a permanent `0 bps`). Any real oracle
+fault on Aave (frozen or manipulated) would have been **invisible** — the
+detector was comparing a price to itself. The same applied to USDT/DAI and to
+any market whose oracle is its reference feed.
 
-1. **Self-referential oracles are blind by construction.** Where a market's
-   oracle *is* the same Chainlink feed we use as reference (Aave USDC), a
-   deviation detector cannot fire — it compares the price to itself. The fix is
-   the same pattern already used for Compound: an independent **Uniswap V3 TWAP**
-   reference for every self-referential market. This is the highest-value
-   follow-up and would have caught Aave's case too.
-2. The depeg alerts surfaced on the **idle watch sweep** (Medium). That is
-   correct behavior, but a subscriber may want immediate High on known
-   stablecoin deviation — a possible tuning (lower stable threshold, or an
-   active-independent escalation).
+The fix adds an **independent Uniswap V3 TWAP reference per asset**
+(`twaps` in `src/registry/markets.json`), preferred over the Chainlink feed
+whenever one is configured:
+
+- `USDC` ← USDC/WETH 0.05% pool, quoted via ETH/USD.
+- `USDT` ← USDT/WETH 0.05% pool; the stable is `token1`, so the TWAP is
+  **inverted** (`base: "token1"`) — validated on real state (`ref ≈ 1.0003`).
+- `DAI` ← DAI/WETH 0.3% pool, quoted via ETH/USD.
+
+Consequences, all verified against real historical blocks above:
+
+1. Aave/Compound/Spark USDC now compute a **real, independent deviation** instead
+   of a flat `0`.
+2. The **Spark case generalises**: an Aave oracle frozen at `$1.00` would now
+   fire the exact same way, because the reference is no longer Aave's own feed.
+3. **No false positives** through a genuine stress event: the stables stayed
+   under threshold whenever the oracle was honest.
 
 ## Reproduce
 
@@ -56,5 +66,13 @@ npm run build
 node scratch/replay-depeg.js         # prints source/reference/deviation per market/block
 ```
 
-Requires an archive-capable RPC (drpc/publicnode/blastapi work; some public RPCs
-gate archive reads behind a token).
+Requires an archive-capable RPC (drpc/publicnode work; some public RPCs gate
+archive reads behind a token).
+
+## Remaining tuning notes
+
+- Stablecoin depeg alerts surface on the **idle watch sweep** as Medium. A
+  subscriber may prefer immediate High on a known-stable deviation — a possible
+  tuning (lower stable threshold, or active-independent escalation).
+- Thresholds are per-asset: `USDC` = 50 bps, `USDT`/`DAI` = 100 bps (USDT trades
+  at a small structural premium, so a tighter bound would be noisy).

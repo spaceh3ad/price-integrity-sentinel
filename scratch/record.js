@@ -68,11 +68,12 @@ async function main() {
       calls.push(await recordCall(asset.referenceFeed, block, "latestRoundData", []));
       calls.push(await recordCall(asset.referenceFeed, block, "decimals", []));
     }
-    // independent TWAP reference
-    if (market.twap) {
-      calls.push(await recordCall(market.twap.pool, block, "observe", [[market.twap.windowSeconds, 0]]));
-      calls.push(await recordCall(market.twap.quoteFeed, block, "latestRoundData", []));
-      calls.push(await recordCall(market.twap.quoteFeed, block, "decimals", []));
+    // independent TWAP reference (per-asset)
+    const twap = REG.twaps?.[symbol];
+    if (twap) {
+      calls.push(await recordCall(twap.pool, block, "observe", [[twap.windowSeconds, 0]]));
+      calls.push(await recordCall(twap.quoteFeed, block, "latestRoundData", []));
+      calls.push(await recordCall(twap.quoteFeed, block, "decimals", []));
     }
   }
 

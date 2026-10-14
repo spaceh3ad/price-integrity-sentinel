@@ -62,4 +62,27 @@ describe("registry/types", () => {
     expect(maxAgeFor(file.assets.USDC)).toBe(3600);
     expect(maxAgeFor({ ...file.assets.USDC, maxAgeSeconds: 60 })).toBe(60);
   });
+
+  it("indexes per-asset TWAPs and adds their pools to the source set", () => {
+    const r = buildRegistry({
+      ...file,
+      twaps: {
+        USDC: {
+          pool: "0x88E6",
+          token0: "0xA0b8",
+          token0Decimals: 6,
+          token1: "0xC02a",
+          token1Decimals: 18,
+          windowSeconds: 1800,
+          quoteFeed: "0x5f4e",
+        },
+      },
+    });
+    expect(r.twaps.USDC.pool).toBe("0x88E6");
+    expect(r.sources.has("0x88e6")).toBe(true);
+  });
+
+  it("defaults twaps to an empty map when absent", () => {
+    expect(buildRegistry(file).twaps).toStrictEqual({});
+  });
 });

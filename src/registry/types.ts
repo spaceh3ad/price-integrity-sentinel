@@ -20,7 +20,7 @@ export type ProtocolId = "aave-v3" | "compound-v3" | "spark" | "morpho-blue" | "
 /** Which oracle read adapter a market uses. */
 export type MarketKind = "aave-like" | "compound-v3" | "euler-v2" | "morpho-blue";
 
-/** Optional Uniswap V3 TWAP config for an independent reference price. */
+/** Uniswap V3 TWAP config for an independent USD reference price of one asset. */
 export interface TwapConfig {
   pool: string;
   token0: string;
@@ -28,8 +28,17 @@ export interface TwapConfig {
   token1: string;
   token1Decimals: number;
   windowSeconds: number;
-  /** Chainlink USD feed for token1, used to quote the pair in USD. */
+  /**
+   * Chainlink USD feed for the *quote* token: the pool side that is NOT the
+   * tracked base asset. Used to express the pair in USD.
+   */
   quoteFeed: string;
+  /**
+   * Which pool token is the tracked base asset. Defaults to "token0". Set to
+   * "token1" when the asset sorts above the quote token by address (e.g. USDT
+   * in USDT/WETH, where WETH is token0 and USDT is token1).
+   */
+  base?: "token0" | "token1";
 }
 
 /** An ERC-4626 vault tracked for share-price / donation attacks. */
@@ -77,8 +86,6 @@ export interface MarketConfig {
   oracleAddress: string;
   /** Symbols the market prices. */
   assets: string[];
-  /** Present when the market's oracle is self-referential and needs a TWAP. */
-  twap?: TwapConfig;
   note?: string;
 }
 
@@ -89,6 +96,14 @@ export interface RegistryFile {
   markets: MarketConfig[];
   vaults?: VaultConfig[];
   morphos?: MorphoConfig[];
+  /**
+   * Independent Uniswap V3 TWAP references keyed by asset symbol. Preferred over
+   * the asset's Chainlink `referenceFeed` when present, because a market whose
+   * own oracle *is* that Chainlink feed would otherwise be compared to itself
+   * (self-referential => degenerate, zero deviation). Keyed by symbol so one
+   * config covers every market that prices the asset.
+   */
+  twaps?: Record<string, TwapConfig>;
 }
 
 export interface Registry {
@@ -113,6 +128,8 @@ export interface Registry {
   morphos: MorphoConfig[];
   /** oracle address (lowercase) -> MorphoConfig[]. */
   morphosByOracle: Map<string, MorphoConfig>;
+  /** Per-asset TWAP references, keyed by asset symbol. */
+  twaps: Record<string, TwapConfig>;
 }
 
 export function buildRegistry(file: RegistryFile): Registry {
@@ -129,6 +146,8 @@ export function buildRegistry(file: RegistryFile): Registry {
   const morphosByOracle = new Map<string, MorphoConfig>();
   for (const m of morphos) morphosByOracle.set(m.oracle.toLowerCase(), m);
 
+  const twaps = file.twaps ?? {};
+
   const marketsByAddress = new Map<string, MarketConfig[]>();
   const oracleAddresses = new Set<string>();
   const sources = new Set<string>();
@@ -141,8 +160,10 @@ export function buildRegistry(file: RegistryFile): Registry {
     oracleAddresses.add(market.oracleAddress.toLowerCase());
     consumers.add(key);
     if (market.assets.length > 0) sources.add(market.oracleAddress.toLowerCase());
-    if (market.twap) sources.add(market.twap.pool.toLowerCase());
   }
+  // TWAP pools are price sources too, so the trace pass treats a mutation of a
+  // pool as a source mutation.
+  for (const twap of Object.values(twaps)) sources.add(twap.pool.toLowerCase());
 
   return {
     chainId: file.chainId,
@@ -157,6 +178,7 @@ export function buildRegistry(file: RegistryFile): Registry {
     vaultsByAddress,
     morphos,
     morphosByOracle,
+    twaps,
   };
 }
 

@@ -30,7 +30,8 @@ async function marketFindings(block) {
       if (!asset) continue;
       const src = await readSource(provider, market, asset, block);
       if (!src) continue;
-      const twap = await readTwapReference(provider, market, block);
+      const twapCfg = reg.twaps[symbol];
+      const twap = twapCfg ? await readTwapReference(provider, twapCfg, block) : null;
       const ref = twap ?? (await readReference(provider, asset, block));
       if (!ref) { rows.push({ market: market.name, asset: symbol, note: "no reference" }); continue; }
       const dev = deviationBps(src, ref);

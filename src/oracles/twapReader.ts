@@ -1,5 +1,5 @@
 import { ethers } from "forta-agent";
-import { MarketConfig } from "../registry/types";
+import { TwapConfig } from "../registry/types";
 import { SourceReading } from "./reader";
 import { CallProvider } from "./reader";
 import { geometricTick, twapUsdReference } from "./twap";
@@ -13,21 +13,19 @@ const CHAINLINK_IFACE = new ethers.utils.Interface([
 ]);
 
 /**
- * Derive an independent USD reference for a market's base asset from a Uniswap
- * V3 TWAP, quoted through a Chainlink USD feed for the pair's other token.
+ * Derive an independent USD reference for an asset from a Uniswap V3 TWAP,
+ * quoted through a Chainlink USD feed for the pair's other token.
  *
  * Used when a market's own oracle is the same Chainlink feed we would otherwise
  * use as reference (self-referential => degenerate comparison).
  *
- * Returns null when the market has no twap config or any read reverts.
+ * Returns null when any read reverts.
  */
 export async function readTwapReference(
   provider: CallProvider,
-  market: MarketConfig,
+  twap: TwapConfig,
   block: number
 ): Promise<SourceReading | null> {
-  const twap = market.twap;
-  if (!twap) return null;
   try {
     const observeRaw = await provider.call(
       {
@@ -63,6 +61,7 @@ export async function readTwapReference(
       token0Decimals: twap.token0Decimals,
       token1Decimals: twap.token1Decimals,
       quoteUsd: { value: quoteValue, decimals: Number(quoteDecimals) },
+      base: twap.base,
     });
   } catch {
     return null;
