@@ -94,6 +94,19 @@ describe("agent", () => {
     expect(findings[0].metadata.deviationBps).toBe("80");
   });
 
+  it("fires PRICE-INTEGRITY-5 Critical when an involved market's oracle returns a non-positive price", async () => {
+    const provider = new MockEthersProvider();
+    const BLOCK = 120;
+    // Aave's oracle returns 0: a structurally invalid price, not a deviation.
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [0n] });
+    const tx = new TestTransactionEvent().setBlock(BLOCK).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+    const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+    const sanity = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-5");
+    expect(sanity.length).toBe(1);
+    expect(sanity[0].severity).toBe(FindingSeverity.Critical);
+    expect(sanity[0].metadata.reason).toBe("non-positive-answer");
+  });
+
   it("does not double-count the same market+asset twice", async () => {
     const provider = new MockEthersProvider();
     const BLOCK = 100;

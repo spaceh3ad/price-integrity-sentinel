@@ -21,6 +21,7 @@ import { evaluateDeviation } from "./rules/deviation";
 import { evaluateManipulation } from "./rules/manipulation";
 import { evaluateReadOnlyReentrancy } from "./rules/readOnlyReentrancy";
 import { evaluateVaultSharePrice } from "./rules/vaultSharePrice";
+import { evaluateOracleSanity } from "./rules/oracleSanity";
 import { normalizeTraces, linkReads } from "./trace/traceGraph";
 import { readVaultState } from "./oracles/vaultReader";
 import { readMorphoSource, readMorphoReference } from "./oracles/morphoReader";
@@ -144,7 +145,7 @@ async function detectManipulation(
     if (!asset) continue;
 
     const source = await readSource(provider, market, asset, block);
-    if (source === null) continue;
+    if (source === null || source.issue) continue;
     const reference = await referenceFor(registry, asset, block, provider);
     if (reference === null) continue;
 
@@ -475,6 +476,23 @@ async function evaluateMarket(
 ): Promise<Finding[]> {
   const source = await readSource(provider, market, asset, block);
   if (source === null) return [];
+
+  // A structurally invalid answer (non-positive) is not a deviation: report it
+  // directly and skip the comparison, which would otherwise be meaningless.
+  if (source.issue) {
+    return [
+      evaluateOracleSanity({
+        market,
+        assetSymbol: asset.symbol,
+        assetAddress: asset.address,
+        assetDecimals: asset.decimals,
+        issue: source.issue,
+        value: source.value,
+        valueDecimals: source.decimals,
+        blockNumber: block,
+      }),
+    ];
+  }
 
   // Prefer an independent TWAP reference when the market's own oracle is the
   // same Chainlink feed we would otherwise compare against (self-referential).

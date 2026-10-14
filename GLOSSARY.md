@@ -32,6 +32,7 @@ should use these terms.
 | `PRICE-INTEGRITY-4` | ERC-4626 share price moved beyond threshold with activity |
 | `PRICE-INTEGRITY-4-INFLATION` | vault has assets but zero share supply (inflation setup) |
 | `PRICE-INTEGRITY-4-WATCH` | vault share-price move while idle |
+| `PRICE-INTEGRITY-5` | invalid oracle price: a market oracle returned a non-positive answer (Critical) |
 
 ## Mechanics
 

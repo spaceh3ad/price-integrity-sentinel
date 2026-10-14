@@ -22,6 +22,7 @@ network (only stale-price bots existed).
 | `PRICE-INTEGRITY-4` | High | **ERC-4626 vault share-price manipulation**: assets-per-share moved beyond threshold with vault activity |
 | `PRICE-INTEGRITY-4-INFLATION` | Critical | Vault has assets but zero share supply (first-depositor inflation-attack setup) |
 | `PRICE-INTEGRITY-4-WATCH` | Medium | Vault share-price move while idle |
+| `PRICE-INTEGRITY-5` | Critical | **Invalid oracle price**: a tracked market's oracle returned a non-positive answer (a broken price, not a deviation) |
 
 Both `PRICE-INTEGRITY-4` variants also fire from an **adaptive z-score layer**
 (`reason: vault-share-price-anomaly`): once the vault's rolling window has ≥ 8

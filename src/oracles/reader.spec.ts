@@ -86,6 +86,20 @@ describe("oracles/reader", () => {
       const reading = await readSource(provider as any, market, WETH_ASSET, BLOCK);
       expect(reading).toBeNull();
     });
+
+    it("flags a non-positive feed answer instead of silently dropping it", async () => {
+      provider.addCallTo(COMET, BLOCK, IFACE, "baseToken", { inputs: [], outputs: [USDC] });
+      provider.addCallTo(FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 0n, 1_791_805_192n, 1_791_805_211n, 1n],
+      });
+      provider.addCallTo(FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+
+      const reading = await readSource(provider as any, market, USDC_ASSET, BLOCK);
+      expect(reading).not.toBeNull();
+      expect(reading!.issue).toBe("non-positive-answer");
+      expect(reading!.value).toBe(0n);
+    });
   });
 
   describe("euler-v2", () => {

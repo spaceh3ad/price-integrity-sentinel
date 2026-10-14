@@ -1,12 +1,21 @@
 import { ethers } from "forta-agent";
 import { AssetConfig, MarketConfig } from "../registry/types";
 
+/** A structurally invalid oracle answer (as opposed to merely stale). */
+export type OracleSanityIssue = "non-positive-answer";
+
 /** A price value read from a market's own oracle, with optional freshness. */
 export interface SourceReading {
   value: bigint;
   decimals: number;
   /** Unix seconds; null when the oracle type does not expose freshness. */
   updatedAt: bigint | null;
+  /**
+   * Set when the oracle returned a value that is invalid on its face (e.g. a
+   * non-positive price), rather than the read merely reverting. Consumers should
+   * surface this instead of treating the value as a normal price.
+   */
+  issue?: OracleSanityIssue;
 }
 
 /** Minimal provider surface we depend on (compatible with ethers Provider). */
@@ -72,7 +81,9 @@ async function readAaveLike(
   const data = AAVE_ORACLE_IFACE.encodeFunctionData("getAssetPrice", [asset.address]);
   const raw = await provider.call({ to: ethers.utils.getAddress(market.oracleAddress), data }, block);
   const [value] = AAVE_ORACLE_IFACE.decodeFunctionResult("getAssetPrice", raw);
-  return { value: BigInt(value.toString()), decimals: USD_DECIMALS, updatedAt: null };
+  const reading: SourceReading = { value: BigInt(value.toString()), decimals: USD_DECIMALS, updatedAt: null };
+  if (reading.value <= 0n) reading.issue = "non-positive-answer";
+  return reading;
 }
 
 async function readCompound(
@@ -95,7 +106,6 @@ async function readCompound(
   );
   const round = CHAINLINK_IFACE.decodeFunctionResult("latestRoundData", roundRaw);
   const answer = BigInt(round.answer.toString());
-  if (answer <= 0n) return null;
 
   const decRaw = await provider.call(
     { to: ethers.utils.getAddress(market.oracleAddress), data: CHAINLINK_IFACE.encodeFunctionData("decimals", []) },
@@ -103,7 +113,13 @@ async function readCompound(
   );
   const [decimals] = CHAINLINK_IFACE.decodeFunctionResult("decimals", decRaw);
 
-  return { value: answer, decimals: Number(decimals), updatedAt: BigInt(round.updatedAt.toString()) };
+  const reading: SourceReading = {
+    value: answer,
+    decimals: Number(decimals),
+    updatedAt: BigInt(round.updatedAt.toString()),
+  };
+  if (answer <= 0n) reading.issue = "non-positive-answer";
+  return reading;
 }
 
 async function readEuler(
@@ -120,5 +136,7 @@ async function readEuler(
   ]);
   const raw = await provider.call({ to: ethers.utils.getAddress(market.oracleAddress), data }, block);
   const [quote] = EULER_ORACLE_IFACE.decodeFunctionResult("getQuote", raw);
-  return { value: BigInt(quote.toString()), decimals: EULER_DECIMALS, updatedAt: null };
+  const reading: SourceReading = { value: BigInt(quote.toString()), decimals: EULER_DECIMALS, updatedAt: null };
+  if (reading.value <= 0n) reading.issue = "non-positive-answer";
+  return reading;
 }
