@@ -39,7 +39,19 @@ npm run keyfile
 ```
 
 This writes `/.forta/priv_key_pass.json`-style config; keep the password safe and
-out of version control.
+out of version control. Then reference it from a **gitignored** local config
+(the CLI reads these keys, they are secrets):
+
+```jsonc
+// forta.config.local.json  (NOT committed)
+{
+  "keyfile": "/absolute/path/to/keyfile.json",
+  "keyfilePassword": "your-password",
+  "agentRegistryJsonRpcUrl": "https://polygon-rpc.com"   // a reliable Polygon RPC
+}
+```
+
+Run publish/stake with that config: `forta-agent publish --config forta.config.local.json`.
 
 ## 4. Publish to the bot registry
 
@@ -50,6 +62,19 @@ npm run publish
 This builds the Docker image, pushes it, and registers the agent in the Forta
 agent registry (`0x61447385B019187daa48e91c55c02AF1F1f3F863`). Note the printed
 **bot ID**.
+
+### Known gotcha: `502 Bad Gateway` on push
+
+Newer Docker buildx attaches provenance/SBOM attestations by default, pushing an
+**OCI image index** (manifest list). Forta's `disco.forta.network` registry
+rejects indexes with `502 Bad Gateway` (individual layers push fine; only the top
+manifest fails). The publish/push npm scripts set
+`BUILDX_NO_DEFAULT_ATTESTATIONS=1` to force a single manifest. If you invoke
+`forta-agent publish` directly, export it yourself:
+
+```bash
+BUILDX_NO_DEFAULT_ATTESTATIONS=1 forta-agent publish
+```
 
 ## 5. Stake FORT (activates the bot)
 

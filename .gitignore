@@ -3,3 +3,8 @@ dist/
 .env
 *.log
 .DS_Store
+# local secrets: keyfile path + password + Polygon RPC
+forta.config.local.json
+for_*.json
+keyfile*.json
+publish.log
