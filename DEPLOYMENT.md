@@ -79,9 +79,14 @@ npm run keyfile     # prints "path:" and "address:" if the config is correct
 
 > Note: the CLI's default Polygon RPC (`polygon-rpc.com`) is disabled
 > ("tenant disabled"). The committed project config overrides it via
-> `agentRegistryJsonRpcUrl`. If you pass `--config`, that file **replaces** the
-> project config (they don't nest), so include the RPC override there too — or
-> simply don't pass `--config` and rely on the global+project merge.
+> `agentRegistryJsonRpcUrl` (set to `https://polygon.drpc.org`). If you pass
+> `--config`, that file **replaces** the project config (they don't nest), so
+> include the RPC override there too — or simply don't pass `--config` and rely
+> on the global+project merge. If the Polygon RPC returns `403 ... Archive
+> requests require a personal token`, it is rate-limiting the receipt lookup;
+> switch `agentRegistryJsonRpcUrl` to another endpoint (drpc, 1rpc, publicnode)
+> or a paid provider. The transaction itself still succeeds even when the
+> receipt read fails.
 
 ## 4. Publish to the bot registry
 
@@ -117,6 +122,15 @@ npm run stake -- --agentId <BOT_ID>
 
 Confirm the bot shows as active in the Forta App at
 `https://app.forta.network/bot/<BOT_ID>`.
+
+### Deploy status (this bot)
+
+- **Registered:** yes. Owner `0xab022728…8f09aA`, manifest `Qmf7Lbyg…WLfiq6`,
+  chainIds `[1]`. Registration tx `0x12a3dc52…8a63b4` (Polygon).
+- **Bot ID:** `0xc175176de981e66121605097c5ce093403aff6bdfc4c9a9c4f01d81ccf90a723`
+- **Staked:** 0 FORT — **not yet active**. Next step is `npm run stake`.
+- `npm run publish` is idempotent: if the bot already exists it calls
+  `updateAgent` (owner-only), so re-running only updates the manifest.
 
 ## 6. Verify on the network
 
