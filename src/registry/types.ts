@@ -182,9 +182,16 @@ export function buildRegistry(file: RegistryFile): Registry {
   };
 }
 
-/** Tier defaults for deviation thresholds, in basis points. */
+/**
+ * Tier defaults for deviation thresholds, in basis points.
+ *
+ * The stable default is deliberately 100 bps, not 50: a market's Chainlink price
+ * and an independent Uniswap TWAP do not track tick-for-tick — the measured
+ * ambient basis on Aave USDC peaks around 68 bps in a normal 24h window. A 50 bps
+ * bound therefore sits *inside* normal noise and alerts continuously.
+ */
 export const TIER_DEFAULT_BPS: Record<AssetTier, number> = {
-  stable: 50,
+  stable: 100,
   lst: 100,
   volatile: 300,
 };

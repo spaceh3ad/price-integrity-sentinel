@@ -53,7 +53,7 @@ Tracked ERC-4626 vaults (share-price / donation attacks):
 | Morpho Steakhouse USDC | USDC (6d) | 50 bps |
 | Euler v2 USDC eVault | USDC (6d) | 50 bps |
 
-Assets tracked: USDC, USDT, DAI (stable; USDC 50 bps, USDT/DAI 100 bps), WETH, WBTC (volatile, 300 bps).
+Assets tracked: USDC, USDT, DAI (stable, 100 bps), WETH, WBTC (volatile, 300 bps).
 
 Independent TWAP references (per asset, `twaps` in `markets.json`): USDC, USDT, DAI.
 
@@ -61,11 +61,27 @@ Independent TWAP references (per asset, `twaps` in `markets.json`): USDC, USDT, 
 
 Static per-asset, by tier (`src/registry/types.ts`), overridable per asset:
 
-- stable: **50 bps** (default)
+- stable: **100 bps** (default)
 - lst: **100 bps**
 - volatile: **300 bps**
 
+The stable default is 100 bps rather than 50 because a market's Chainlink price
+and an independent Uniswap TWAP do not track tick-for-tick: the measured ambient
+basis on Aave USDC peaks around **68 bps** across a normal 24h window, so a 50 bps
+bound alerted on ordinary market noise (~666 idle alerts/day). Real oracle
+failures measure in the **hundreds** of bps — the March-2023 Spark frozen-oracle
+event read +937 bps — so 100 bps keeps genuine faults well clear of the noise floor.
+
 Plus a per-asset `maxAgeSeconds` staleness ceiling (stable 24h, volatile 2h by default).
+
+### Idle-sweep cooldown
+
+`handleBlock` evaluates every tracked market on every block, so a *sustained*
+condition would otherwise re-emit the same alert thousands of times a day.
+Findings are rate-limited by `(alertId, market/vault, asset)` to **one per hour**
+(300 blocks) in-process, turning a continuous breach into a periodic reminder.
+The active `handleTransaction` path is not rate-limited — one alert per
+transaction is already the minimum granularity.
 
 ## How it works
 

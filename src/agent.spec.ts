@@ -77,8 +77,8 @@ describe("agent", () => {
   it("fires PRICE-INTEGRITY-3 when a tracked market's oracle deviates on the tx block", async () => {
     const provider = new MockEthersProvider();
     const BLOCK = 100;
-    // Aave reports 1.0080 USDC (80 bps high) vs Chainlink 1.0000
-    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+    // Aave reports 1.0120 USDC (120 bps high) vs Chainlink 1.0000
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
     provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
       inputs: [],
       outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
@@ -91,7 +91,7 @@ describe("agent", () => {
     const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
     expect(findings.length).toBe(1);
     expect(findings[0].alertId).toBe("PRICE-INTEGRITY-3");
-    expect(findings[0].metadata.deviationBps).toBe("80");
+    expect(findings[0].metadata.deviationBps).toBe("120");
   });
 
   it("fires PRICE-INTEGRITY-5 Critical when an involved market's oracle returns a non-positive price", async () => {
@@ -110,7 +110,7 @@ describe("agent", () => {
   it("does not double-count the same market+asset twice", async () => {
     const provider = new MockEthersProvider();
     const BLOCK = 100;
-    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+    provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
     provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
       inputs: [],
       outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
@@ -135,7 +135,7 @@ describe("agent", () => {
       const provider = new MockEthersProvider();
       const BLOCK = 300;
       // source read (via the market's oracle) deviates; reference fresh & normal
-      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
       provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
         inputs: [],
         outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
@@ -167,7 +167,7 @@ describe("agent", () => {
     it("fires PRICE-INTEGRITY-2 when a static read is nested inside the mutation frame", async () => {
       const provider = new MockEthersProvider();
       const BLOCK = 400;
-      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
       provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
         inputs: [],
         outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
@@ -385,7 +385,7 @@ describe("agent", () => {
     it("emits a WATCH finding for an idle market with deviation", async () => {
       const provider = new MockEthersProvider();
       const BLOCK = 200;
-      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [100_800_000n] });
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
       provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
         inputs: [],
         outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
@@ -412,6 +412,27 @@ describe("agent", () => {
       const block = new TestBlockEvent().setNumber(BLOCK).setTimestamp(NOW);
       const findings = await provideHandleBlock(registry, clock, provider as any)(block as any);
       expect(findings).toStrictEqual([]);
+    });
+
+    it("suppresses a repeat WATCH finding within the cooldown window", async () => {
+      const provider = new MockEthersProvider();
+      const handler = provideHandleBlock(registry, clock, provider as any);
+      // The same breach present on consecutive blocks would otherwise alert
+      // every block; only the first observation should be emitted.
+      for (const B of [200, 201]) {
+        provider.addCallTo(AAVE_ORACLE, B, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
+        provider.addCallTo(USDC_FEED, B, IFACE, "latestRoundData", {
+          inputs: [],
+          outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+        });
+        provider.addCallTo(USDC_FEED, B, IFACE, "decimals", { inputs: [], outputs: [8] });
+      }
+
+      const first = await handler(new TestBlockEvent().setNumber(200).setTimestamp(NOW) as any);
+      const second = await handler(new TestBlockEvent().setNumber(201).setTimestamp(NOW) as any);
+
+      expect(first.filter((f) => f.alertId === "PRICE-INTEGRITY-3-WATCH")).toHaveLength(1);
+      expect(second.filter((f) => f.alertId === "PRICE-INTEGRITY-3-WATCH")).toHaveLength(0);
     });
   });
 

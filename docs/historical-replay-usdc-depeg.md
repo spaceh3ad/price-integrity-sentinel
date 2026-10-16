@@ -30,7 +30,7 @@ escalates to High/Critical.
   The bot flags exactly that (up to +937 bps).
 - **Aave's USDC oracle tracked the market down correctly** (fell to `0.91`), so
   compared against an independent price there is only a small, normal basis
-  (38–46 bps, under the 50 bps threshold) — so **no alert**. That is the correct
+  (38–46 bps, under the 100 bps threshold) — so **no alert**. That is the correct
   outcome: Aave's oracle did not fail.
 
 ## The blind spot this replay used to expose — now closed
@@ -74,5 +74,6 @@ archive reads behind a token).
 - Stablecoin depeg alerts surface on the **idle watch sweep** as Medium. A
   subscriber may prefer immediate High on a known-stable deviation — a possible
   tuning (lower stable threshold, or active-independent escalation).
-- Thresholds are per-asset: `USDC` = 50 bps, `USDT`/`DAI` = 100 bps (USDT trades
-  at a small structural premium, so a tighter bound would be noisy).
+- Thresholds are per-asset: `USDC`, `USDT` and `DAI` all sit at **100 bps**, which
+  is above the ambient Chainlink↔TWAP basis (~68 bps peak in normal conditions)
+  yet far below a genuine failure (hundreds of bps).

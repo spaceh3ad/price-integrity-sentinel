@@ -49,7 +49,7 @@ describe("registry/types", () => {
   });
 
   it("thresholdBpsFor uses the tier default", () => {
-    expect(thresholdBpsFor(file.assets.USDC)).toBe(50);
+    expect(thresholdBpsFor(file.assets.USDC)).toBe(100);
     expect(thresholdBpsFor(file.assets.WETH)).toBe(300);
   });
 

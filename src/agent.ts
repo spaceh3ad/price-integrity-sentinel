@@ -28,6 +28,7 @@ import { readMorphoSource, readMorphoReference } from "./oracles/morphoReader";
 import { sharePrice } from "./lib/vaultMath";
 import { BaselineStore } from "./baselines/baselineStore";
 import { isAnomalous, BaselineStats } from "./baselines/anomaly";
+import { Cooldown } from "./lib/cooldown";
 import { VaultConfig, MorphoConfig } from "./registry/types";
 import registryFile from "./registry/markets.json";
 
@@ -36,6 +37,13 @@ type Provider = CallProvider & ethers.providers.Provider;
 
 /** Process-wide baseline store (bots are long-running). Injectable for tests. */
 const sharedBaselines = new BaselineStore();
+
+/**
+ * Minimum spacing between repeated idle-sweep alerts for the same
+ * (alertId, market/vault, asset). At 12s blocks 300 ≈ 1h: a sustained breach
+ * becomes an hourly reminder instead of an alert every block.
+ */
+const IDLE_COOLDOWN_BLOCKS = 300;
 
 /** Minimum window samples before adaptive z-score detection engages. */
 const ADAPTIVE_MIN_SAMPLES = 8;
@@ -201,6 +209,10 @@ function findMarketForConsumer(registry: Registry, consumer: string): MarketConf
 /**
  * Block handler: the idle-market watch sweep. Emits Medium WATCH findings for
  * deviation/staleness so we surface depegs even when the market is quiet.
+ *
+ * Every tracked market is evaluated on every block, so a persistent condition
+ * would otherwise re-emit the same alert hundreds of times an hour. Findings are
+ * therefore passed through a per-(alert, subject, asset) cooldown.
  */
 export function provideHandleBlock(
   registry: Registry,
@@ -208,6 +220,9 @@ export function provideHandleBlock(
   provider: Provider,
   baselines: BaselineStore = sharedBaselines
 ): HandleBlock {
+  // In-process: a restart starts a fresh cooldown window.
+  const cooldown = new Cooldown(IDLE_COOLDOWN_BLOCKS);
+
   return async function handleBlock(blockEvent: BlockEvent): Promise<Finding[]> {
     const findings: Finding[] = [];
     const block = blockEvent.blockNumber;
@@ -228,7 +243,7 @@ export function provideHandleBlock(
         findings.push(...(await evaluateMarket(registry, market, asset, block, now, provider, true)));
       }
     }
-    return findings;
+    return cooldown.filter(findings, block);
   };
 }
 

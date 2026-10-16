@@ -40,7 +40,7 @@ function input(over: Partial<DeviationInput> = {}): DeviationInput {
 
 describe("rules/deviation — PRICE-INTEGRITY-3", () => {
   it("returns null when price is within threshold", () => {
-    // 20 bps < 50 bps stable threshold
+    // 20 bps < 100 bps stable threshold
     expect(
       evaluateDeviation(input({ source: { value: 1_00200000n, decimals: 8 } }))
     ).toBeNull();
@@ -51,21 +51,21 @@ describe("rules/deviation — PRICE-INTEGRITY-3", () => {
   });
 
   it("fires a deviation finding when above the stable threshold", () => {
-    const f = evaluateDeviation(input({ source: { value: 1_01000000n, decimals: 8 } })); // +100 bps
+    const f = evaluateDeviation(input({ source: { value: 1_02000000n, decimals: 8 } })); // +200 bps
     expect(f).not.toBeNull();
     expect(f!.alertId).toBe("PRICE-INTEGRITY-3");
     expect(f!.type).toBe(FindingType.Suspicious);
     expect(f!.severity).toBe(FindingSeverity.High);
     expect(f!.metadata.market).toBe(MARKET.name);
     expect(f!.metadata.asset).toBe("USDC");
-    expect(f!.metadata.deviationBps).toBe("100");
+    expect(f!.metadata.deviationBps).toBe("200");
     expect(f!.metadata.reason).toBe("deviation");
   });
 
   it("fires on negative deviation too", () => {
-    const f = evaluateDeviation(input({ source: { value: 99000000n, decimals: 8 } })); // -100 bps
+    const f = evaluateDeviation(input({ source: { value: 98000000n, decimals: 8 } })); // -200 bps
     expect(f).not.toBeNull();
-    expect(f!.metadata.deviationBps).toBe("-100");
+    expect(f!.metadata.deviationBps).toBe("-200");
   });
 
   it("respects the volatile threshold (100 bps is within 300 bps)", () => {
@@ -99,7 +99,7 @@ describe("rules/deviation — PRICE-INTEGRITY-3", () => {
   });
 
   it("attaches a token label to the finding", () => {
-    const f = evaluateDeviation(input({ source: { value: 1_01000000n, decimals: 8 } }));
+    const f = evaluateDeviation(input({ source: { value: 1_02000000n, decimals: 8 } }));
     const tokenLabel = f!.labels.find((l) => l.label === "token");
     expect(tokenLabel).toBeDefined();
     expect(tokenLabel!.entityType).toBe(EntityType.Address);
@@ -115,7 +115,7 @@ describe("rules/deviation — PRICE-INTEGRITY-3", () => {
   });
 
   it("does not force-escalate a small deviation", () => {
-    const f = evaluateDeviation(input({ force: true, source: { value: 1_01000000n, decimals: 8 } }));
+    const f = evaluateDeviation(input({ force: true, source: { value: 1_02000000n, decimals: 8 } }));
     expect(f!.alertId).toBe("PRICE-INTEGRITY-3");
     expect(f!.severity).toBe(FindingSeverity.High);
   });
@@ -125,14 +125,14 @@ describe("rules/deviation — PRICE-INTEGRITY-3", () => {
   });
 
   it("is deterministic for identical inputs", () => {
-    const a = evaluateDeviation(input({ source: { value: 1_01000000n, decimals: 8 } }));
-    const b = evaluateDeviation(input({ source: { value: 1_01000000n, decimals: 8 } }));
+    const a = evaluateDeviation(input({ source: { value: 1_02000000n, decimals: 8 } }));
+    const b = evaluateDeviation(input({ source: { value: 1_02000000n, decimals: 8 } }));
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 
   it("downgrades to a Medium WATCH finding in watch mode", () => {
     const f = evaluateDeviation(
-      input({ watch: true, source: { value: 1_01000000n, decimals: 8 } })
+      input({ watch: true, source: { value: 1_02000000n, decimals: 8 } })
     );
     expect(f!.alertId).toBe("PRICE-INTEGRITY-3-WATCH");
     expect(f!.severity).toBe(FindingSeverity.Medium);

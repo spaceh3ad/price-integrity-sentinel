@@ -48,7 +48,10 @@ should use these terms.
   `BaselineStore`. Advances only when the new value is within tolerance.
 - **Cold start** — first observation of a vault: seed the baseline, emit nothing.
 - **Tier** — asset risk class (`stable` / `lst` / `volatile`) driving the default
-  deviation threshold (50 / 100 / 300 bps).
+  deviation threshold (stable 100, lst 100, volatile 300 bps).
+- **Cooldown** — per-`(alertId, market/vault, asset)` rate limit on idle-sweep
+  findings: at most one alert per 300 blocks per key, so a sustained condition
+  becomes a periodic reminder rather than an alert every block.
 - **Deviation bps** — signed basis points of source vs reference (1 bp = 0.01%).
 
 ## Provenance vocabulary (fixtures)
