@@ -41,6 +41,23 @@ export function evaluateReadOnlyReentrancy(input: ReadOnlyReentrancyInput): Find
   if (!isNestedInMutation(mutateEdge, readEdge)) return null;
   if (Math.abs(devBps) <= thresholdBps) return null;
 
+  // Populate label metadata so Forta's UI shows evidence instead of `{}`.
+  const labelMeta = {
+    alertId: "PRICE-INTEGRITY-2",
+    market: market.name,
+    marketAddress: market.address,
+    source: link.source,
+    consumer: link.consumer,
+    mutator: mutateEdge.from,
+    mutateSelector: mutateEdge.selector,
+    readSelector: readEdge.selector,
+    deviationBps: String(devBps),
+    thresholdBps: String(thresholdBps),
+    reason: "read-only-reentrancy",
+    blockNumber: String(input.blockNumber),
+    transactionHash: input.transactionHash,
+  };
+
   return Finding.fromObject({
     name: "Read-only reentrancy: settled state read while mutated",
     description:
@@ -70,24 +87,28 @@ export function evaluateReadOnlyReentrancy(input: ReadOnlyReentrancyInput): Find
         entity: mutateEdge.from,
         label: "attacker",
         confidence: 0.8,
+        metadata: labelMeta,
       }),
       Label.fromObject({
         entityType: EntityType.Address,
         entity: link.consumer,
         label: "victim",
         confidence: 0.7,
+        metadata: labelMeta,
       }),
       Label.fromObject({
         entityType: EntityType.Address,
         entity: link.source,
         label: "price-source",
         confidence: 0.9,
+        metadata: labelMeta,
       }),
       Label.fromObject({
         entityType: EntityType.Transaction,
         entity: input.transactionHash,
         label: "read-only-reentrancy",
         confidence: 0.75,
+        metadata: labelMeta,
       }),
     ],
   });

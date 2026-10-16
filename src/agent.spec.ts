@@ -199,6 +199,115 @@ describe("agent", () => {
       expect(rore.length).toBe(1);
       expect(rore[0].severity).toBe(FindingSeverity.Critical);
     });
+
+    // Regression: tx 0x075b6cca4afcc177cd82da4bac7163629e9b716e18fff1ba927abe47096d39a0
+    // (block 26205903) fired PRICE-INTEGRITY-1 because a ParaSwap adapter's
+    // *read* of the Aave oracle was recorded as a mutation. Two reads are not a
+    // mutation, whatever the adapter's intent was.
+    function deviatingOracleProvider(): MockEthersProvider {
+      const provider = new MockEthersProvider();
+      const BLOCK = 310;
+      provider.addCallTo(AAVE_ORACLE, BLOCK, IFACE, "getAssetPrice", { inputs: [USDC], outputs: [101_200_000n] });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "latestRoundData", {
+        inputs: [],
+        outputs: [1n, 100_000_000n, 0n, BigInt(NOW - 5), 1n],
+      });
+      provider.addCallTo(USDC_FEED, BLOCK, IFACE, "decimals", { inputs: [], outputs: [8] });
+      return provider;
+    }
+
+    it("does not fire -1 when a non-consumer only staticcalls the source (observed FP)", async () => {
+      const provider = deviatingOracleProvider();
+      const tx = new TestTransactionEvent().setBlock(310).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      (tx as any).traces = [
+        {
+          type: "call",
+          traceAddress: [0],
+          action: { callType: "staticcall", from: "0xd7852e139a7097e119623de0751ae53a61efb442", to: AAVE_ORACLE, input: "0xb3596f07", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+        {
+          type: "call",
+          traceAddress: [1],
+          action: { callType: "call", from: AAVE_MARKET, to: AAVE_ORACLE, input: "0xb3596f07", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+      ];
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1")).toStrictEqual([]);
+      // The deviation itself (120 bps > 100 stable threshold) still surfaces.
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3").length).toBe(1);
+    });
+
+    it("does not fire -1 when callType is omitted and the 'mutation' is a read-only price getter", async () => {
+      const provider = deviatingOracleProvider();
+      const tx = new TestTransactionEvent().setBlock(310).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      // No callType field at all (the Forta SDK frequently drops it): both edges
+      // default to a plain "call", so only the selector can tell reads apart.
+      (tx as any).traces = [
+        {
+          type: "call",
+          traceAddress: [0],
+          action: { from: "0xd7852e139a7097e119623de0751ae53a61efb442", to: AAVE_ORACLE, input: "0xb3596f07000000000000000000000000a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+        {
+          type: "call",
+          traceAddress: [1],
+          action: { from: AAVE_MARKET, to: AAVE_ORACLE, input: "0xb3596f07000000000000000000000000a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+      ];
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1")).toStrictEqual([]);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3").length).toBe(1);
+    });
+
+    it("suppresses -1 when the state-changing mutator is a known benign router", async () => {
+      const provider = deviatingOracleProvider();
+      const tx = new TestTransactionEvent().setBlock(310).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      (tx as any).traces = [
+        {
+          type: "call",
+          traceAddress: [0],
+          // 1inch AggregationRouterV5, genuine state-changing selector
+          action: { callType: "call", from: "0x1111111254eeb25477b68fb85ed929f73a960582", to: AAVE_ORACLE, input: "0xa9059cbb", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+        {
+          type: "call",
+          traceAddress: [1],
+          action: { callType: "call", from: AAVE_MARKET, to: AAVE_ORACLE, input: "0xb3596f07", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+      ];
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1")).toStrictEqual([]);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-3").length).toBe(1);
+    });
+
+    it("does not suppress PRICE-INTEGRITY-2 when the mutator is benign", async () => {
+      const provider = deviatingOracleProvider();
+      const tx = new TestTransactionEvent().setBlock(310).setTimestamp(NOW).addInvolvedAddresses(AAVE_MARKET);
+      (tx as any).traces = [
+        {
+          type: "call",
+          traceAddress: [0],
+          action: { callType: "call", from: "0x1111111254eeb25477b68fb85ed929f73a960582", to: AAVE_ORACLE, input: "0xa9059cbb", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+        {
+          type: "call",
+          traceAddress: [0, 1],
+          action: { callType: "staticcall", from: AAVE_MARKET, to: AAVE_ORACLE, input: "0xb3596f07", value: "0x0" },
+          result: { gasUsed: "0x1", output: "0x" },
+        },
+      ];
+      const findings = await provideHandleTransaction(registry, clock, provider as any)(tx as any);
+      const rore = findings.filter((f) => f.alertId === "PRICE-INTEGRITY-2");
+      expect(rore.length).toBe(1);
+      expect(findings.filter((f) => f.alertId === "PRICE-INTEGRITY-1")).toStrictEqual([]);
+    });
   });
 
   describe("vault share price (PRICE-INTEGRITY-4)", () => {

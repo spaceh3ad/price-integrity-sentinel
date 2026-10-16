@@ -29,6 +29,7 @@ import { sharePrice } from "./lib/vaultMath";
 import { BaselineStore } from "./baselines/baselineStore";
 import { isAnomalous, BaselineStats } from "./baselines/anomaly";
 import { Cooldown } from "./lib/cooldown";
+import { isBenignMutator } from "./lib/benign";
 import { VaultConfig, MorphoConfig } from "./registry/types";
 import registryFile from "./registry/markets.json";
 
@@ -182,6 +183,14 @@ async function detectManipulation(
     });
     if (rore) {
       findings.push(rore);
+      continue;
+    }
+
+    // Suppress trace-linked manipulation (-1) when the mutator is a known benign
+    // router/aggregator/multicall (common in normal rebalancing). Do not suppress
+    // read-only reentrancy (-2), which has different semantics.
+    const mutator = mutateEdge.from.toLowerCase();
+    if (isBenignMutator(mutator)) {
       continue;
     }
 

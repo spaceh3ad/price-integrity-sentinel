@@ -99,5 +99,35 @@ describe("trace/traceGraph", () => {
       const edges = normalizeTraces([call(POOL, ATTACKER, "call", [0]), call(POOL, CONSUMER, "call", [1])]);
       expect(linkReads(edges, { sources, consumers })).toHaveLength(1);
     });
+
+    it("never treats a non-consumer staticcall as a mutation (observed FP shape)", () => {
+      // ParaSwap debt-rebalance FP: an adapter *reads* the Aave oracle, then the
+      // Aave pool reads the same oracle. Two reads must not form a link.
+      const edges = normalizeTraces([
+        call(POOL, ATTACKER, "staticcall", [0]),
+        call(POOL, CONSUMER, "staticcall", [1]),
+      ]);
+      expect(linkReads(edges, { sources, consumers })).toStrictEqual([]);
+    });
+
+    it("never treats a read-only price getter as a mutation even when callType is omitted", () => {
+      // Same FP on a provider that drops callType: both edges default to "call",
+      // so only the selector distinguishes a price read from a state change.
+      const adapterRead = call(POOL, ATTACKER, "call", [0]);
+      adapterRead.action.input = "0xb3596f07000000000000000000000000a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+      const poolRead = call(POOL, CONSUMER, "call", [1]);
+      poolRead.action.input = "0xb3596f07000000000000000000000000a0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+      expect(linkReads(normalizeTraces([adapterRead, poolRead]), { sources, consumers })).toStrictEqual([]);
+    });
+
+    it("keeps a real mutation when a read-only call comes between it and the read", () => {
+      const mutate = call(POOL, ATTACKER, "call", [0]);
+      mutate.action.input = "0xa9059cbb0000000000000000000000000000000000000000000000000000000000000001";
+      const interloperRead = call(POOL, OTHER, "staticcall", [1]);
+      const consumerRead = call(POOL, CONSUMER, "call", [2]);
+      const links = linkReads(normalizeTraces([mutate, interloperRead, consumerRead]), { sources, consumers });
+      expect(links).toHaveLength(1);
+      expect(links[0].mutateIndex).toBe(0);
+    });
   });
 });

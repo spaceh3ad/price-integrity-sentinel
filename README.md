@@ -167,6 +167,25 @@ trace data. Set `useTraceData: true` in `forta.config.json` and point
 bot still runs — the manipulation pass simply no-ops and the deviation/staleness
 detectors are unaffected.
 
+Three layers keep ordinary transactions from tripping `-1`:
+
+1. a `staticcall` is never recorded as a "mutation" — it cannot change state;
+2. neither is any call whose selector is a known read-only price getter
+   (`getAssetPrice(address)`, `latestRoundData()`, `observe(uint32[])`, …,
+   `src/lib/readSelectors.ts`) — this holds even when the trace provider omits
+   `callType`, which the Forta SDK frequently does;
+3. a short, explorer-verified allowlist of public routers/aggregators
+   (`src/lib/benign.ts`) suppresses state-changing touches from known-benign
+   infrastructure. `-2` (read-only reentrancy) is evaluated before this filter
+   and is never suppressed by it.
+
+An observed false positive — tx `0x075b6cca…d39a0`, where a ParaSwap debt-swap
+adapter's ordinary `getAssetPrice` *read* of the Aave oracle was paired with the
+pool's own read — is covered by layers 1 and 2 and pinned by regression tests in
+`agent.spec.ts` and `traceGraph.spec.ts`. Labels on `-1`/`-2` alerts carry full
+metadata (market, source, consumer, mutator, selector, deviation, threshold) so
+the Forta UI renders evidence instead of `{}`.
+
 ## Next (tier 2+)
 
 1. ~~Uniswap V3 TWAP fallback for self-referential markets~~ ✅

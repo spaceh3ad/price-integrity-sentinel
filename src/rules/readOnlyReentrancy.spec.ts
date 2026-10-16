@@ -96,6 +96,23 @@ describe("rules/readOnlyReentrancy — PRICE-INTEGRITY-2", () => {
     expect(f.labels.find((l) => l.label === "price-source")!.entityType).toBe(EntityType.Address);
   });
 
+  it("populates label metadata so the Forta UI does not render {}", () => {
+    const f = evaluateReadOnlyReentrancy(input())!;
+    expect(f.labels.length).toBeGreaterThanOrEqual(4);
+    for (const l of f.labels) {
+      expect(l.metadata["alertId"]).toBe("PRICE-INTEGRITY-2");
+      expect(l.metadata["market"]).toBe(MARKET.name);
+      expect(l.metadata["source"]).toBe(POOL);
+      expect(l.metadata["consumer"]).toBe(CONSUMER);
+      expect(l.metadata["mutator"]).toBe(ATTACKER);
+      expect(l.metadata["mutateSelector"]).toBe("0x2e1a7d4d");
+      expect(l.metadata["readSelector"]).toBe("0xbb7b8b80");
+      expect(l.metadata["deviationBps"]).toBe("4500");
+      expect(l.metadata["reason"]).toBe("read-only-reentrancy");
+      expect(l.metadata["transactionHash"]).toBe("0xdef");
+    }
+  });
+
   it("is deterministic", () => {
     expect(JSON.stringify(evaluateReadOnlyReentrancy(input()))).toBe(
       JSON.stringify(evaluateReadOnlyReentrancy(input()))

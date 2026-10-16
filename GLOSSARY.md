@@ -41,7 +41,17 @@ should use these terms.
 - **Force escalation** — a Critical alert on an active market when the move is
   extreme. The `force` input to `evaluateDeviation`.
 - **Mutate → read link** — a `TraceEdge` pair where a non-consumer call touched a
-  source, then a consumer read it. Produced by `linkReads`.
+  source, then a consumer read it. Produced by `linkReads`. A candidate mutation
+  must be *state-changing*: `staticcall`s and known read-only price getters
+  (`getAssetPrice(address)`, `latestRoundData()`, `observe(uint32[])`, … — see
+  `src/lib/readSelectors.ts`) are never recorded as mutations, so an adapter or
+  aggregator simply *reading* the same oracle cannot manufacture a link (this
+  also holds when the trace provider omits `callType`, since the selector still
+  distinguishes the two).
+- **Benign mutator allowlist** — verified public routers/aggregators
+  (`src/lib/benign.ts`, e.g. ParaSwap, 1inch, 0x, Uniswap routers, CoW
+  settlement) whose *state-changing* calls to a source are ordinary market
+  activity. Suppresses `-1` only; `-2` is evaluated before this filter.
 - **Nested read** — a static read whose `traceAddress` extends the mutation's
   `traceAddress` (unsettled state). `isNestedInMutation`.
 - **Baseline** — the last settled price observed for a vault, held in

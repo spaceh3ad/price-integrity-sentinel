@@ -6,7 +6,10 @@
  *
  * Semantics (deliberately conservative and robust to trace shape):
  *  - A source call FROM a consumer is a READ.
- *  - A source call FROM anyone else is a candidate MUTATION.
+ *  - A source call FROM anyone else is a candidate MUTATION — unless the call
+ *    is provably read-only: a `staticcall`, or a known read-only price getter
+ *    selector (which is how we tell an aggregator's oracle query from a real
+ *    state change when the provider omits `callType`).
  *  - A read links to the most recent preceding mutation of the same source.
  *
  * This works even when the RPC trace provider omits `callType`, which the Forta
@@ -14,6 +17,8 @@
  *
  * No I/O; only a minimal structural shape.
  */
+
+import { isReadOnlyPriceSelector } from "../lib/readSelectors";
 
 export interface TraceLike {
   type: string;
@@ -85,6 +90,14 @@ export function normalizeTraces(traces: TraceLike[]): TraceEdge[] {
 /**
  * Link each read (source call by a consumer) to the most recent preceding
  * mutation (source call by a non-consumer). Returns one link per qualifying read.
+ *
+ * A candidate mutation must be a genuine state change:
+ *  - a `staticcall` cannot modify state, so pairing one as the "mutated source"
+ *    manufactures a link out of two ordinary price reads (e.g. an aggregator
+ *    and a lending pool both querying the same oracle in one transaction);
+ *  - likewise for a known read-only price getter selector, which catches the
+ *    same case on providers that omit `callType` (both then default to `call`).
+ * Providers that omit `callType` therefore stay correct via the selector check.
  */
 export function linkReads(edges: TraceEdge[], filter: LinkFilter): ReadLink[] {
   const links: ReadLink[] = [];
@@ -95,7 +108,8 @@ export function linkReads(edges: TraceEdge[], filter: LinkFilter): ReadLink[] {
 
     const fromConsumer = filter.consumers.has(edge.from);
     if (!fromConsumer) {
-      // Any non-consumer touching a tracked source is a candidate mutation.
+      // Only a state-changing call can be a mutation.
+      if (edge.isStaticRead || isReadOnlyPriceSelector(edge.selector)) continue;
       lastMutateBySource.set(edge.to, edge.index);
       continue;
     }
